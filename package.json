@@ -1,0 +1,7 @@
+{
+  "name": "break-the-bot-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hands-on lab for the 'Break the Bot' workshop: jailbreaking, prompt injection and LLM-as-judge.",
+  "type": "module"
+}
