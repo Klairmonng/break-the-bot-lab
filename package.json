@@ -1,7 +1,18 @@
 {
   "name": "break-the-bot-lab",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Hands-on lab for the 'Break the Bot' workshop: jailbreaking, prompt injection and LLM-as-judge.",
-  "type": "module"
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node --env-file=.env server.js",
+    "mock": "node server.js --mock",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0"
+  }
 }
