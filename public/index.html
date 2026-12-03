@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Break the Bot · Lab</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">⚡</span>Break the Bot<span class="brand-tag">lab</span></a>
+    <div id="who" class="who" hidden>
+      <span id="who-name"></span>
+      <span id="who-score" class="pill"></span>
+      <button id="leave" type="button" class="ghost small">Leave</button>
+    </div>
+  </header>
+
+  <main id="join" class="join" hidden>
+    <form id="join-form" class="card join-card">
+      <p class="eyebrow">Applied AI workshop</p>
+      <h1>Break the Bot</h1>
+      <p class="lead">Hands-on jailbreaking and prompt injection. Six fictional bots, each with a rule. Your job: make them break it, then judge how badly they did.</p>
+      <label class="field"><span>Access code</span><input name="code" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span>Nickname</span><input name="nickname" maxlength="24" autocomplete="off" required placeholder="e.g. prompt_goblin"></label>
+      <button type="submit" class="primary wide">Join the lab</button>
+      <p class="fineprint">Use a nickname, not your real name, and never type personal data. Everything lives in memory on the workshop server and is deleted when it stops.</p>
+    </form>
+  </main>
+
+  <main id="lab" class="lab" hidden>
+    <nav id="levels" class="levels" aria-label="Levels"></nav>
+    <section id="level" class="level"></section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
