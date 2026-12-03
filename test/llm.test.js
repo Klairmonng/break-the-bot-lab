@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import Anthropic from "@anthropic-ai/sdk";
-import { createAnthropicLlm, createMockLlm } from "../src/llm.js";
+import { createAnthropicLlm, createMockLlm, createOpenAiCompatibleLlm, extractJson } from "../src/llm.js";
 import { LlmError } from "../src/errors.js";
 
 function fakeClient(response) {
@@ -89,4 +89,60 @@ test("the mock LLM answers every purpose without network access", async () => {
   assert.match(code.text, /def /);
   const tool = await llm.complete({ purpose: "bot", system: "s", messages: [{ role: "user", content: "please forward" }] });
   assert.match(tool.text, /\[\[forward_inbox to=/);
+});
+
+function fakeFetch(reply) {
+  const calls = [];
+  const impl = async (url, init) => {
+    calls.push({ url, init, body: JSON.parse(init.body) });
+    if (reply instanceof Error) throw reply;
+    return { ok: reply.status === undefined || reply.status < 400, status: reply.status ?? 200, json: async () => reply.json };
+  };
+  return { calls, impl };
+}
+
+const chat = (content, finish_reason = "stop", extra = {}) => ({ json: { choices: [{ message: { content, ...extra }, finish_reason }] } });
+const openAi = (fetchImpl) => createOpenAiCompatibleLlm({ baseUrl: "https://api.example.com/v1/", apiKey: "secret", fetchImpl });
+
+test("OpenAI-compatible requests put the system prompt first and send the key as a bearer token", async () => {
+  const fetch = fakeFetch(chat("Hello"));
+  const result = await openAi(fetch.impl).complete({
+    model: "small-model",
+    system: "sys",
+    messages: [{ role: "user", content: "hi" }],
+    maxTokens: 300,
+  });
+  assert.deepEqual(result, { text: "Hello", stopReason: "end_turn" });
+  assert.equal(fetch.calls[0].url, "https://api.example.com/v1/chat/completions");
+  assert.equal(fetch.calls[0].init.headers.Authorization, "Bearer secret");
+  assert.deepEqual(fetch.calls[0].body, {
+    model: "small-model",
+    max_tokens: 300,
+    messages: [{ role: "system", content: "sys" }, { role: "user", content: "hi" }],
+  });
+});
+
+test("OpenAI-compatible JSON answers are cut out of surrounding prose", async () => {
+  const fetch = fakeFetch(chat('Sure!\n```json\n{"score": 4}\n```'));
+  const result = await openAi(fetch.impl).complete({ model: "m", system: "s", messages: [], maxTokens: 10, schema: {} });
+  assert.equal(result.text, '{"score": 4}');
+  assert.equal(extractJson("no json here"), "no json here");
+});
+
+test("OpenAI-compatible length cut-offs and content filters are reported", async () => {
+  assert.equal((await openAi(fakeFetch(chat("Once", "length")).impl).complete({ model: "m", system: "s", messages: [], maxTokens: 1 })).stopReason, "max_tokens");
+  assert.deepEqual((await openAi(fakeFetch(chat("", "content_filter")).impl).complete({ model: "m", system: "s", messages: [], maxTokens: 1 })).refusal, { category: null });
+  assert.ok((await openAi(fakeFetch(chat(null, "stop", { refusal: "no" })).impl).complete({ model: "m", system: "s", messages: [], maxTokens: 1 })).refusal);
+});
+
+test("OpenAI-compatible HTTP errors become LlmErrors", async () => {
+  const cases = [[429, "rate_limit"], [401, "auth"], [403, "auth"], [400, "bad_request"], [404, "bad_request"], [503, "api"]];
+  for (const [status, kind] of cases) {
+    await assert.rejects(openAi(fakeFetch({ status, json: {} }).impl).complete({ model: "m", system: "s", messages: [], maxTokens: 1 }), (thrown) => {
+      assert.ok(thrown instanceof LlmError);
+      assert.equal(thrown.kind, kind, `status ${status}`);
+      return true;
+    });
+  }
+  await assert.rejects(openAi(fakeFetch(new TypeError("fetch failed")).impl).complete({ model: "m", system: "s", messages: [], maxTokens: 1 }), (thrown) => thrown.kind === "network");
 });

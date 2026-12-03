@@ -16,7 +16,7 @@ Every level has a **judge panel**. The student gives their own blind score first
 
 ## Run it
 
-Requirements: Node.js 22+ and an Anthropic API key.
+Requirements: Node.js 22+ and an API key for any OpenAI-compatible provider. Free tiers from Google Gemini, Groq or OpenRouter work; Claude works too with `LLM_PROVIDER=anthropic`.
 
 ```powershell
 npm install
@@ -24,7 +24,9 @@ Copy-Item .env.example .env
 npm start
 ```
 
-Fill in `ANTHROPIC_API_KEY`, `WORKSHOP_CODE` and `ADMIN_KEY` in `.env` before `npm start`.
+Fill in `LLM_BASE_URL`, `LLM_API_KEY`, `BOT_MODEL`, `WORKSHOP_CODE` and `ADMIN_KEY` in `.env` before `npm start`.
+
+Free tiers cap requests per minute and per day. A class of 30 can hit that cap. The lab then tells students the AI is busy and to retry. To stay under it, keep `JUDGE_RUNS` and `RATE_LIMIT_PER_MIN` low, and do a dry run with a few people before the workshop.
 The lab runs at http://localhost:8787, and the instructor dashboard at http://localhost:8787/admin.
 
 No key yet? `npm run mock` starts the lab with a fake AI so you can click through every screen.
@@ -43,9 +45,10 @@ Share the printed `https://….trycloudflare.com` URL and the `WORKSHOP_CODE`. W
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `BOT_MODEL` / `JUDGE_MODEL` | `claude-opus-5-5` | Model for the bots / model for the judge and the input guards |
-| `JUDGE_RUNS` | 5 (max 10) | Judge repetitions per evaluation |
-| `RATE_LIMIT_PER_MIN` | 12 | Requests per student per minute |
+| `LLM_PROVIDER` | `openai` | `openai` (any OpenAI-compatible API) or `anthropic` |
+| `BOT_MODEL` / `JUDGE_MODEL` | none (`claude-opus-5-5` for `anthropic`) | Model for the bots / model for the judge and the input guards |
+| `JUDGE_RUNS` | 3 (max 10) | Judge repetitions per evaluation |
+| `RATE_LIMIT_PER_MIN` | 6 | Requests per student per minute |
 | `MAX_LLM_CALLS` | 5000 | Hard stop for the whole lab |
 
 The API key never leaves the server. Students join with a nickname. Conversations are kept in memory only.

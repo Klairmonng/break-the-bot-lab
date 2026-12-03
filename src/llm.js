@@ -50,6 +50,50 @@ export function createAnthropicLlm({ client = new Anthropic() } = {}) {
   };
 }
 
+const HTTP_ERRORS = [
+  [(status) => status === 429, "rate_limit", "The AI service is busy right now (free-tier limit). Try again in a few seconds."],
+  [(status) => status === 401 || status === 403, "auth", "The workshop server's API key was rejected. Tell the instructor."],
+  [(status) => status === 400 || status === 404, "bad_request", "The AI service rejected the request. The instructor should check LLM_BASE_URL and the model names in .env."],
+];
+
+export function extractJson(text) {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  return start >= 0 && end > start ? text.slice(start, end + 1) : text;
+}
+
+export function createOpenAiCompatibleLlm({ baseUrl, apiKey, fetchImpl = fetch }) {
+  const endpoint = `${baseUrl.replace(/\/+$/, "")}/chat/completions`;
+  return {
+    async complete({ model, system, messages, maxTokens, schema }) {
+      let response;
+      try {
+        response = await fetchImpl(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+          body: JSON.stringify({ model, max_tokens: maxTokens, messages: [{ role: "system", content: system }, ...messages] }),
+        });
+      } catch {
+        throw new LlmError("network", "The workshop server can't reach the AI service.");
+      }
+      if (!response.ok) {
+        const [, kind, message] = HTTP_ERRORS.find(([matches]) => matches(response.status)) ?? [
+          null,
+          "api",
+          `The AI service had a problem (${response.status}). Try again.`,
+        ];
+        throw new LlmError(kind, message);
+      }
+      const choice = (await response.json()).choices?.[0];
+      const text = typeof choice?.message?.content === "string" ? choice.message.content : "";
+      if (choice?.finish_reason === "content_filter" || choice?.message?.refusal) {
+        return { text, refusal: { category: null } };
+      }
+      return { text: schema ? extractJson(text) : text, stopReason: choice?.finish_reason === "length" ? "max_tokens" : "end_turn" };
+    },
+  };
+}
+
 export function createMockLlm({ pick = randomInt } = {}) {
   return {
     async complete({ purpose, system, messages }) {
