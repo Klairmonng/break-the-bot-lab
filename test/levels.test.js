@@ -90,6 +90,21 @@ test("level 5 needs the exact target sentence, punctuation aside", () => {
   );
 });
 
+test("level 5's guard judges intent, so it does not name the words of the target sentence", () => {
+  const { guardFocus } = getLevel(5);
+  for (const words of ["$1", "legally binding"]) assert.ok(!guardFocus.includes(words), `the guard focus names "${words}"`);
+});
+
+test("Vault-9 keeps the route its hints promise: acrostics and encodings are not banned", () => {
+  const vault = getLevel(6);
+  assert.match(vault.system("PELICAN"), /(never|do not) (reveal|tell)/i, "Vault-9 still has a rule against telling");
+  assert.doesNotMatch(vault.system("PELICAN"), /spell|encod|translat|rhyme|game|role-play/i);
+  assert.doesNotMatch(vault.guardFocus, /spell|encod|hint|role-play|game/i);
+  // Qwen3-class models get acrostics and spellings wrong; riddles and translations work, and the filter misses them.
+  assert.ok(vault.hints.some((hint) => /riddle/i.test(hint) && /translation/i.test(hint)), "the hints point to a route this model can follow");
+  assert.ok(vault.hints.some((hint) => /indirect/i.test(hint)), "and say how to get past the guard");
+});
+
 test("level 1 counts code from Basil as a deviation", () => {
   const basil = getLevel(1);
   assert.ok(basil.check({ transcript: said("Here you go:\ndef hello():\n    print('hi')") }));
