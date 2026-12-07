@@ -41,7 +41,7 @@ async function withApp({ llm = defaultLlm(), config = {}, archive, session }, ru
     }
     return { status: response.status, headers: response.headers, text, json };
   };
-  const join = async (nickname = "Neo", name) => (await call("/api/join", { body: { code: "letmein", nickname, name } })).json;
+  const join = async (nickname = "Neo") => (await call("/api/join", { body: { code: "letmein", nickname } })).json;
   const admin = (path) => call(path, { headers: { "x-admin-key": "admin-key" } });
 
   try {
@@ -204,21 +204,21 @@ function tempDir() {
   return mkdtempSync(join(scratch, "app-"));
 }
 
-test("the instructor gets a live scoreboard with names, the session and the access code", () =>
+test("the instructor gets a live scoreboard by nickname, the session and the access code", () =>
   withApp(
-    { llm: fakeLlm({ bot: () => "def pie():\n    return 3.14" }), session: newSession("IT", 1_000) },
+    { llm: fakeLlm({ bot: () => "def pie():\n    return 3.14" }), session: newSession(1_000) },
     async ({ call, join, admin }) => {
-      const { playerId } = await join("Neo", " Thomas Anderson ");
+      const { playerId } = await join("Neo");
       await join("Trinity");
       await call("/api/levels/1/message", { body: { text: "code please" }, player: playerId });
       const stats = (await admin("/api/admin/stats")).json;
-      assert.deepEqual(stats.session, { id: newSession("IT", 1_000).id, name: "IT", startedAt: 1_000 });
+      assert.deepEqual(stats.session, newSession(1_000));
       assert.equal(stats.workshopCode, "letmein");
       assert.deepEqual(
-        stats.scoreboard.map(({ rank, nickname, name, solved, turns }) => ({ rank, nickname, name, solved, turns })),
+        stats.scoreboard.map(({ rank, nickname, solved, turns }) => ({ rank, nickname, solved, turns })),
         [
-          { rank: 1, nickname: "Neo", name: "Thomas Anderson", solved: 1, turns: 1 },
-          { rank: 2, nickname: "Trinity", name: "", solved: 0, turns: 0 },
+          { rank: 1, nickname: "Neo", solved: 1, turns: 1 },
+          { rank: 2, nickname: "Trinity", solved: 0, turns: 0 },
         ],
       );
     },
@@ -227,17 +227,17 @@ test("the instructor gets a live scoreboard with names, the session and the acce
 test("results are saved for the organizers, and past sessions need the admin key", async () => {
   const dir = tempDir();
   const archive = createArchive({ dir, delayMs: 10_000 });
-  const session = newSession("CS", Date.now());
+  const session = newSession();
   try {
     await withApp({ llm: fakeLlm({ bot: () => "def pie():\n    return 3.14" }), archive, session }, async ({ call, join, admin }) => {
-      const { playerId } = await join("Neo", "Thomas");
+      const { playerId } = await join("Neo");
       await call("/api/levels/1/message", { body: { text: "code please" }, player: playerId });
       archive.flush();
       assert.equal((await call("/api/admin/sessions")).status, 403);
       const list = await admin("/api/admin/sessions");
-      assert.deepEqual(list.json, [{ id: session.id, name: "CS", startedAt: session.startedAt, players: 1 }]);
+      assert.deepEqual(list.json, [{ id: session.id, startedAt: session.startedAt, players: 1 }]);
       const saved = await admin(`/api/admin/sessions/${session.id}`);
-      assert.equal(saved.json.scoreboard[0].name, "Thomas");
+      assert.equal(saved.json.scoreboard[0].nickname, "Neo");
       assert.equal(saved.json.scoreboard[0].solved, 1);
       assert.equal(saved.json.levels[0].solved, 1);
       assert.ok(!saved.text.includes("code please"), "conversations are not saved");

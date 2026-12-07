@@ -55,7 +55,6 @@ export function scoreboard(players) {
     const clockStart = prompts.length ? Math.min(...prompts) : player.joinedAt;
     return {
       nickname: player.nickname,
-      name: player.name,
       solved: solved.length,
       turns: solved.reduce((sum, state) => sum + state.solvedTurns, 0),
       timeMs: solved.length ? Math.max(...solved.map((state) => state.solvedAt)) - clockStart : null,

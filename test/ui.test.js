@@ -31,9 +31,10 @@ test("the pages share the Canary Lab look: its palette, dark mode and fonts", ()
   }
 });
 
-test("students may give their name for the trophy, and are told who sees what", () => {
+test("students join with a nickname only, and are told what is saved", () => {
   const page = read("public/index.html");
-  assert.match(page, /<input name="name"[^>]*maxlength="60"/);
-  assert.match(page, /only the organizers/i);
+  assert.doesNotMatch(page, /<input name="name"/, "no real names: the prize goes to whoever answers to the nickname");
+  assert.match(page, /scoreboard/i);
+  assert.match(page, /chats are never saved/i);
   assert.doesNotMatch(page, /deleted when it stops/, "results are now kept after the workshop");
 });

@@ -2,18 +2,17 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 
 import path from "node:path";
 
 const ID_PATTERN = /^[A-Za-z0-9_-]+$/;
-const pad = (value, length = 2) => String(value).padStart(length, "0");
+const pad = (value) => String(value).padStart(2, "0");
 
-// "2026-12-09_140507_IT": local start time first, so file names sort by session.
-export function sessionId(startedAt, name) {
+// "2026-12-09_140507": the local start time, so result files sort by session.
+export function sessionId(startedAt) {
   const date = new Date(startedAt);
-  const stamp = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
-  const slug = String(name).replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-  return slug ? `${stamp}_${slug}` : stamp;
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
 }
 
-export function newSession(name, startedAt = Date.now()) {
-  return { id: sessionId(startedAt, name), name, startedAt };
+// Every server start is a new session; there is nothing to configure between workshops.
+export function newSession(startedAt = Date.now()) {
+  return { id: sessionId(startedAt), startedAt };
 }
 
 // Keeps one JSON results file per workshop session in `dir` (organizer-only; never conversations).
@@ -64,7 +63,7 @@ export function createArchive({ dir = null, write = true, delayMs = 2000 } = {})
       return files
         .map(readSnapshot)
         .filter((snapshot) => snapshot?.session)
-        .map(({ session, players }) => ({ id: session.id, name: session.name, startedAt: session.startedAt, players }))
+        .map(({ session, players }) => ({ id: session.id, startedAt: session.startedAt, players }))
         .sort((a, b) => b.startedAt - a.startedAt);
     },
     load(id) {

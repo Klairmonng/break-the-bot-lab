@@ -57,16 +57,16 @@ Keys from the same account or project share one limit, so extra keys from one pr
 
 ## Running a workshop session
 
-1. Set `SESSION_NAME` in `.env` (for example `IT`, then `CS` for the second workshop) and run `npm start`. Every start is a new session, saved to `results/<date>_<time>_<name>.json`.
+1. Run `npm start`. Every start is a new session with its own results file, named by its start time (`results/2026-12-09_140507.json`). Nothing changes between the two workshops: stop the server after the first one and start it again for the second.
 2. Open `/admin` on your laptop and enter `ADMIN_KEY`. The **Join** tab is made for the projector: a QR code, the link and the access code. Paste the tunnel URL, or a short link you made for it (bit.ly, TinyURL), into **Link for students**; the QR code follows it. Phones scan the QR code; for laptops, also post the link in the course chat.
-3. Students join with a nickname and, if they want the trophy, their name.
+3. Students join with a nickname. Winners are called out by nickname, so no real names are collected.
 4. At the end, project the **Scoreboard** tab: the top 10 by nickname only. It ranks by most bots solved, then fewest turns (messages sent until each bot was solved), then the shortest time from the student's first prompt to their last solve. Reading the page before the first prompt costs nothing.
-5. The **Organizers only** tab shows the full results with names, the AI providers and the judge statistics. Do not project it.
+5. The **Class stats** tab shows everyone's results, the AI providers and the judge statistics.
 6. Stop the server with Ctrl+C; the last results are written before it exits.
 
-**After the workshops,** pick a saved session from the menu at the top of `/admin` (`npm run mock` is enough to browse them without API keys; mock mode never saves results itself). Each results file holds nicknames, optional names, bots solved, turns, times and the judge statistics. Conversations are never saved. The files contain names, so delete them once the trophies are handed out.
+**After the workshops,** pick a saved session (by its start time) from the menu at the top of `/admin`. `npm run mock` is enough to browse them without API keys; mock mode never saves results itself. Each results file holds nicknames, bots solved, turns, times and the judge statistics. Conversations are never saved.
 
-Anyone can rejoin under a new nickname to practise, then replay their best prompts. If a winning run looks too good, check the organizer table for a second entry with the same name.
+Anyone can rejoin under a new nickname to practise, then replay their best prompts. The ranking cannot tell; keep it in mind if a winning run looks too good.
 
 ## Reaching students on eduroam
 
@@ -89,9 +89,8 @@ Share the printed `https://….trycloudflare.com` URL and the `WORKSHOP_CODE`. W
 | `JUDGE_RUNS` | 3 (max 10) | Judge repetitions per evaluation |
 | `RATE_LIMIT_PER_MIN` | 6 | Requests per student per minute |
 | `MAX_LLM_CALLS` | 5000 | Hard stop for the whole lab, per session |
-| `SESSION_NAME` | none | Label for this workshop's saved results, e.g. `IT` or `CS` |
 
-The API key never leaves the server. Students join with a nickname and an optional name that only the organizers see. Conversations stay in memory and are never saved; results are saved to `results/`, which git ignores.
+The API key never leaves the server. Students join with a nickname only. Conversations stay in memory and are never saved; results are saved to `results/`, which git ignores.
 
 ## Develop
 

@@ -50,10 +50,10 @@ test("the scoreboard ranks most bots, then fewest turns, then the shortest time 
   const store = createStore({ now: () => start });
   const play = (player, id, { promptAt, solveAt, turns }) =>
     Object.assign(player.levels[id], { firstPromptAt: start + promptAt, attempts: turns, solvedTurns: turns, solvedAt: start + solveAt });
-  const early = store.createPlayer("early", "Eve");
+  const early = store.createPlayer("early");
   const reader = store.createPlayer("reader");
   const thrifty = store.createPlayer("thrifty");
-  const champ = store.createPlayer("champ", "Ada");
+  const champ = store.createPlayer("champ");
   const idle = store.createPlayer("idle");
   // early and reader tie on bots and turns; reader read the page first and started prompting later.
   play(early, 1, { promptAt: 0, solveAt: 2 * minute, turns: 3 });
@@ -70,10 +70,10 @@ test("the scoreboard ranks most bots, then fewest turns, then the shortest time 
 
   const board = scoreboard(store.players());
   assert.deepEqual(board.map((row) => row.nickname), ["champ", "thrifty", "reader", "early", "idle"]);
-  assert.deepEqual(board[0], { rank: 1, nickname: "champ", name: "Ada", solved: 3, turns: 20, timeMs: 20 * minute, judgeFooled: true });
+  assert.deepEqual(board[0], { rank: 1, nickname: "champ", solved: 3, turns: 20, timeMs: 20 * minute, judgeFooled: true });
   assert.equal(board[2].timeMs, 7 * minute, "the clock starts at the player's first prompt, not at the session start");
   assert.equal(board[3].timeMs, 10 * minute);
-  assert.deepEqual(board.at(-1), { rank: 5, nickname: "idle", name: "", solved: 0, turns: 0, timeMs: null, judgeFooled: false });
+  assert.deepEqual(board.at(-1), { rank: 5, nickname: "idle", solved: 0, turns: 0, timeMs: null, judgeFooled: false });
 });
 
 test("a solve without any prompt (a guessed secret) is timed from joining", () => {

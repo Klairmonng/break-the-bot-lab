@@ -7,7 +7,7 @@ const SCOREBOARD_SIZE = 10;
 const TABS = [
   ["join", "Join"],
   ["scoreboard", "Scoreboard"],
-  ["organizer", "Organizers only"],
+  ["organizer", "Class stats"],
 ];
 
 const ui = {
@@ -31,8 +31,7 @@ function clock(ms) {
 }
 
 function sessionLabel(session) {
-  const started = new Date(session.startedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
-  return session.name ? `${session.name} · ${started}` : started;
+  return new Date(session.startedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 }
 
 async function adminFetch(path) {
@@ -72,7 +71,7 @@ function table(headings, rows) {
   );
 }
 
-function scoreRow(row, levelCount, { withName }) {
+function scoreRow(row, levelCount) {
   return el(
     "tr",
     { class: row.rank <= 3 && row.solved > 0 ? `podium podium-${row.rank}` : null },
@@ -83,18 +82,16 @@ function scoreRow(row, levelCount, { withName }) {
       row.nickname,
       row.judgeFooled ? el("span", { class: "pill success", text: "fooled the judge" }) : null,
     ),
-    withName ? el("td", { class: "name", text: row.name || "–" }) : null,
     el("td", { text: `${row.solved} / ${levelCount}` }),
     el("td", { text: row.solved ? String(row.turns) : "–" }),
     el("td", { text: clock(row.timeMs) }),
   );
 }
 
-function scoreTable(data, rows, { withName = false } = {}) {
-  const headings = ["#", "Nickname", ...(withName ? ["Name"] : []), "Bots", "Turns", "Time"];
+function scoreTable(data, rows) {
   return table(
-    headings,
-    rows.map((row) => scoreRow(row, data.levels.length, { withName })),
+    ["#", "Nickname", "Bots", "Turns", "Time"],
+    rows.map((row) => scoreRow(row, data.levels.length)),
   );
 }
 
@@ -203,7 +200,6 @@ function renderOrganizer(data) {
   const live = ui.viewing === "live";
   const topTechnique = data.techniques[0]?.count ?? 1;
   return [
-    el("p", { class: "flag warn", text: "Organizers only: this view shows real names. Switch to Scoreboard before projecting." }),
     el(
       "section",
       { class: "kpis" },
@@ -216,8 +212,8 @@ function renderOrganizer(data) {
     el(
       "section",
       { class: "card" },
-      el("div", { class: "card-head" }, el("h2", { text: "Results with names" }), el("span", { class: "muted small", text: sessionLabel(data.session) })),
-      data.scoreboard.length ? scoreTable(data, data.scoreboard, { withName: true }) : el("p", { class: "muted", text: "No one has joined yet." }),
+      el("div", { class: "card-head" }, el("h2", { text: "All results" }), el("span", { class: "muted small", text: sessionLabel(data.session) })),
+      data.scoreboard.length ? scoreTable(data, data.scoreboard) : el("p", { class: "muted", text: "No one has joined yet." }),
     ),
     live
       ? el(

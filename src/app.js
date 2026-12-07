@@ -70,7 +70,7 @@ export function createApp({
   llm,
   store = createStore(),
   archive = createArchive(),
-  session = newSession(config.sessionName),
+  session = newSession(),
   publicDir = PUBLIC_DIR,
 }) {
   const root = path.resolve(publicDir);
@@ -120,7 +120,7 @@ export function createApp({
       if (config.workshopCode && String(body.code ?? "").trim() !== config.workshopCode) {
         throw new UserError("Wrong access code.", 403);
       }
-      const player = store.createPlayer(body.nickname, body.name);
+      const player = store.createPlayer(body.nickname);
       saveSoon();
       return sendJson(res, 201, { playerId: player.id, ...playerPayload(player) });
     }

@@ -38,7 +38,7 @@ try {
 if (!config.workshopCode) console.warn("WORKSHOP_CODE is empty: anyone with the URL can join and spend your API budget.");
 if (!config.adminKey) console.warn("ADMIN_KEY is empty: the instructor dashboard (/admin) is disabled.");
 
-const session = newSession(config.sessionName);
+const session = newSession();
 const archive = createArchive({ dir: RESULTS_DIR, write: !config.mock });
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => {

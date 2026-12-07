@@ -220,7 +220,6 @@ select { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; b
 .scoreboard .table td, .scoreboard .table th { padding: 11px 12px; }
 .table th .pill { margin-left: 8px; }
 .table .rank { width: 3ch; color: var(--muted); }
-.table .name { font-family: var(--font-body); font-size: 13.5px; }
 .podium td, .podium th { background: color-mix(in srgb, var(--marker) 14%, var(--surface)); }
 .podium-1 td, .podium-1 th { background: color-mix(in srgb, var(--marker) 34%, var(--surface)); }
 .podium .rank { color: var(--ink); font-weight: 600; }
