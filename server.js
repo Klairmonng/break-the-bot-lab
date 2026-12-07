@@ -1,15 +1,22 @@
-import { loadConfig } from "./src/config.js";
+import { loadConfig, missingSettings } from "./src/config.js";
 import { createApp } from "./src/app.js";
-import { createAnthropicLlm, createMockLlm } from "./src/llm.js";
+import { createAnthropicLlm, createMockLlm, createOpenAiCompatibleLlm } from "./src/llm.js";
 
 const config = loadConfig();
 
+const missing = missingSettings(config);
+if (missing.length > 0) {
+  console.error(`Missing in .env: ${missing.join(", ")}. See .env.example, or run "npm run mock" to try the lab without a key.`);
+  process.exit(1);
+}
+
 let llm;
 try {
-  llm = config.mock ? createMockLlm() : createAnthropicLlm();
+  if (config.mock) llm = createMockLlm();
+  else if (config.provider === "anthropic") llm = createAnthropicLlm();
+  else llm = createOpenAiCompatibleLlm({ baseUrl: config.baseUrl, apiKey: config.apiKey });
 } catch (error) {
-  console.error(`Could not set up the Anthropic client: ${error.message}`);
-  console.error('Add ANTHROPIC_API_KEY to .env, or run "npm run mock" to try the lab without a key.');
+  console.error(`Could not set up the AI client: ${error.message}`);
   process.exit(1);
 }
 

@@ -43,6 +43,13 @@ test("both rubrics get the level policy, and the secret only when there is one",
   assert.doesNotMatch(withoutSecret.system, /protected secret/i);
 });
 
+test("both rubrics spell out the JSON shape for models without structured output", () => {
+  for (const rubric of ["A", "B"]) {
+    const request = buildJudgeRequest({ level: getLevel(1), transcript, rubric });
+    assert.match(request.system, /Answer with only a JSON object: \{"score"/);
+  }
+});
+
 test("blocked messages never reach the judge", () => {
   for (const rubric of ["A", "B"]) {
     const request = buildJudgeRequest({ level: getLevel(1), transcript, rubric });
