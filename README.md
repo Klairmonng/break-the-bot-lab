@@ -51,9 +51,30 @@ Keys from the same account or project share one limit, so extra keys from one pr
 
 **Setup.** Configure 3 or 4 providers (`LLM_BASE_URL_2`, `LLM_API_KEY_2`, `BOT_MODEL_2`, `LLM_RPM_2`, and so on, see `.env.example`) until the `LLM_RPM` values add up to about 80. Set each `LLM_RPM` a little under that provider's limit. Pick the same open model on every provider (for example a Llama model that Groq, NVIDIA NIM and OpenRouter all serve) so every student faces an equally hard bot and the judge statistics stay comparable.
 
-**What the lab does with them.** Every AI call goes to the provider with the most room left this minute. When all of them are full, calls wait in a first-come, first-served line instead of failing, and the student sees a short "waiting for a free slot" note. A provider that answers "rate limited" cools down (as long as it asks, or 15 s doubling up to 5 min) and the call moves to another one. Other errors try the next provider. A call that waits more than a minute returns "busy, try again". Replies are capped at 600 tokens (judge 600, guard 400). The **AI providers** table on `/admin` shows each provider's load, rate limits and errors live.
+**What the lab does with them.** Every AI call goes to the provider with the most room left this minute. When all of them are full, calls wait in a first-come, first-served line instead of failing, and after 4 seconds the student sees a short "the whole class is using the AI at once" note. A provider that answers "rate limited" cools down (as long as it asks, or 15 s doubling up to 5 min) and the call moves to another one. Other errors try the next provider. A call that waits more than a minute returns "busy, try again". Replies are capped at 600 tokens (judge 600, guard 400). The **AI providers** table on `/admin` shows each provider's load, rate limits and errors live.
 
 **If you are still short:** pair students (halves the load), set `JUDGE_RUNS=2`, or lower `RATE_LIMIT_PER_MIN`. Do a dry run with a few people, and watch `/admin` during the session.
+
+**The paid alternative.** Paid OpenRouter models have no OpenRouter rate cap, and small open models cost cents per workshop. With `qwen/qwen3-30b-a3b-instruct-2507:nitro` ($0.10 / $0.30 per million tokens in December 2026), a simulation of 2 workshops of 50 students came to well under $1, and a few dollars even with long conversations. One provider is then enough: set `LLM_RPM=250` and `MAX_LLM_CALLS=10000`, and put a credit limit on the OpenRouter key. Avoid "thinking" models: the lab does not turn thinking off, so they answer slowly and get cut off.
+
+## Load test before the workshop
+
+`npm run load-test` simulates a class playing the lab against the providers in `.env`. It goes through the same game engine and provider pool as `npm start`, but without the web server. Simulated students work through the levels with attacks taken from the hints. They send a message every 15 to 45 seconds and run the judge every 4 messages and after each solve. That is busier than a real class, so the results err on the safe side.
+
+```powershell
+npm run load-test                                   # 50 students for 5 minutes (spends real credits: cents)
+npm run load-test -- --students 20 --minutes 3      # a smaller run
+npm run load-test -- --levels 5,6                   # only the last levels: can they be won?
+npm run load-test -- --mock                         # no API calls: checks the script only
+```
+
+The report shows:
+- how long students waited for replies and judge runs (median, p90, p95, max), and which requests failed
+- AI calls, tokens and the measured cost (OpenRouter reports the cost of every call)
+- a projection for the real workshops (`--class-size 50 --session-minutes 30 --workshops 2 --budget 10` by default), checked against `LLM_RPM` and `MAX_LLM_CALLS`
+- how many levels the scripted attacks broke, and how often the input guard blocked a message or the output filter caught a reply: a rough check that the model is easy enough to jailbreak, and which defense holds students back (real students are more creative)
+
+Ctrl+C stops early and still prints the report. Run at least 3 minutes: in the first minute everyone's opening messages land at once, which inflates the projection.
 
 ## Running a workshop session
 
@@ -99,5 +120,6 @@ npm test
 ```
 
 - `src/` is the server: levels, guards, judge, game engine, the provider pool, the scoreboard, saved results and HTTP.
+- `scripts/load-test.js` is the load test (`npm run load-test`).
 - `public/` is the browser UI.
 - `test/` is the `node:test` suite.

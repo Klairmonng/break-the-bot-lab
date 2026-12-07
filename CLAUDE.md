@@ -23,6 +23,7 @@ Hands-on lab for a 45-minute Applied AI workshop on jailbreaking and prompt inje
 - `npm test`: full suite.
 - `npm start`: real AI, needs `.env` (see `.env.example`).
 - `npm run mock`: fake AI, no keys. Also the way to browse saved sessions offline.
+- `npm run load-test`: simulated class against the providers in `.env`: waits, cost projection, jailbreak check (`-- --mock` for no API calls).
 - `.claude/launch.json` has `lab-mock-8790` (port 8790, code `demo`, admin key `demo-admin`) for browser checks.
 
 ## Conventions
