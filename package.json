@@ -1,15 +1,15 @@
 {
   "name": "break-the-bot-lab",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "Hands-on lab for the 'Break the Bot' workshop: jailbreaking, prompt injection and LLM-as-judge.",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.9"
   },
   "scripts": {
     "start": "node --env-file=.env server.js",
-    "mock": "node server.js --mock",
+    "mock": "node --env-file-if-exists=.env server.js --mock",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
