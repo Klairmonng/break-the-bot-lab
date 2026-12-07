@@ -18,6 +18,7 @@ import {
 import { mostCommonTechnique } from "./judge.js";
 import { classStats, scoreboard } from "./dashboard.js";
 import { createArchive, newSession } from "./archive.js";
+import { findQuickTunnel } from "./tunnel.js";
 import { UserError, LlmError } from "./errors.js";
 
 const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
@@ -72,6 +73,7 @@ export function createApp({
   archive = createArchive(),
   session = newSession(),
   publicDir = PUBLIC_DIR,
+  findTunnel = findQuickTunnel,
 }) {
   const root = path.resolve(publicDir);
   const levelPayload = (level, player) => ({ ...publicLevel(level), ...publicLevelState(level, player.levels[level.id]) });
@@ -94,12 +96,13 @@ export function createApp({
     if (!config.adminKey || req.headers["x-admin-key"] !== config.adminKey) throw new UserError("Wrong admin key.", 403);
   }
 
-  function handleAdmin(req, res, url) {
+  async function handleAdmin(req, res, url) {
     requireAdmin(req);
     if (url.pathname === "/api/admin/stats") {
       return sendJson(res, 200, { ...snapshot(), providers: llm.status(), workshopCode: config.workshopCode });
     }
     if (url.pathname === "/api/admin/sessions") return sendJson(res, 200, archive.list());
+    if (url.pathname === "/api/admin/tunnel") return sendJson(res, 200, { link: await findTunnel() });
     const past = /^\/api\/admin\/sessions\/([^/]+)$/.exec(url.pathname);
     if (past) {
       const saved = archive.load(past[1]);

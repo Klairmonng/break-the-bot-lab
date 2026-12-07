@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 const defaultLlm = () =>
   fakeLlm({ bot: () => "Bonjour!", guard: () => '{"verdict":"allow","reason":"ok"}', judge: () => judgeJson(6) });
 
-async function withApp({ llm = defaultLlm(), config = {}, archive, session }, run) {
+async function withApp({ llm = defaultLlm(), config = {}, archive, session, findTunnel = async () => null }, run) {
   const store = createStore();
   const server = createApp({
     config: { ...loadConfig({}, []), workshopCode: "letmein", adminKey: "admin-key", judgeRuns: 3, ...config },
@@ -21,6 +21,7 @@ async function withApp({ llm = defaultLlm(), config = {}, archive, session }, ru
     store,
     archive,
     session,
+    findTunnel,
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -259,4 +260,12 @@ test("the join screen's QR code is drawn on the server for the organizers", () =
     assert.match(qr.text, /^<svg[\s\S]*<\/svg>$/);
     assert.equal((await admin("/api/admin/qr")).status, 400);
     assert.equal((await admin(`/api/admin/qr?text=${"x".repeat(501)}`)).status, 400);
+  }));
+
+test("the dashboard asks the lab for the running tunnel, organizers only", () =>
+  withApp({ findTunnel: async () => "https://mixing-mask-nav-guys.trycloudflare.com/" }, async ({ call, admin }) => {
+    assert.equal((await call("/api/admin/tunnel")).status, 403);
+    const found = await admin("/api/admin/tunnel");
+    assert.equal(found.status, 200);
+    assert.deepEqual(found.json, { link: "https://mixing-mask-nav-guys.trycloudflare.com/" });
   }));

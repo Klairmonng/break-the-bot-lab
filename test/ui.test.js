@@ -44,3 +44,15 @@ test("students join with a nickname only, and are told what is saved", () => {
   assert.match(page, /chats are never saved/i);
   assert.doesNotMatch(page, /deleted when it stops/, "results are now kept after the workshop");
 });
+
+test("the Join screen goes on the projector, so it shows no warning about the laptop's own address", () => {
+  const admin = read("public/admin.js");
+  assert.doesNotMatch(admin, /own laptop's address/);
+});
+
+test("the Join screen finds the tunnel by itself and never draws a QR code for this laptop's address", () => {
+  const admin = read("public/admin.js");
+  assert.match(admin, /from "\.\/join-link\.js"/);
+  assert.match(admin, /\/api\/admin\/tunnel/);
+  assert.match(admin, /joinLink\(/);
+});

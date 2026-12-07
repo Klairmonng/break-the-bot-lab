@@ -12,10 +12,12 @@ Hands-on lab for a 45-minute Applied AI workshop on jailbreaking and prompt inje
   - `pool.js`: multi-provider rate-limited queue.
   - `archive.js`: per-session results files.
   - `dashboard.js`: class stats and the scoreboard.
+  - `tunnel.js`: asks a running cloudflared for its quick tunnel address, for the Join QR code.
   - `config.js`, `store.js` (in-memory players), `llm.js`.
 - `public/`:
   - Student UI: `index.html`, `app.js`.
   - Instructor UI at `/admin`: `admin.html`, `admin.js`, with tabs Join (QR) / Scoreboard / Class stats.
+  - `join-link.js`: which link the Join QR code shows (never one that opens only on the laptop).
   - `styles.css`: gemini-redteam ("Canary Lab") look.
 - `test/`: `node:test` suite.
 

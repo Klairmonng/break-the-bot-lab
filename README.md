@@ -79,7 +79,7 @@ Ctrl+C stops early and still prints the report. Run at least 3 minutes: in the f
 ## Running a workshop session
 
 1. Run `npm start`. Every start is a new session with its own results file, named by its start time (`results/2026-12-09_140507.json`). Nothing changes between the two workshops: stop the server after the first one and start it again for the second.
-2. Open `/admin` on your laptop and enter `ADMIN_KEY`. The **Join** tab is made for the projector: a QR code, the link and the access code. Paste the tunnel URL, or a short link you made for it (bit.ly, TinyURL), into **Link for students**; the QR code follows it. Phones scan the QR code; for laptops, also post the link in the course chat.
+2. Open `/admin` on your laptop and enter `ADMIN_KEY`. The **Join** tab is made for the projector: a QR code, the link and the access code. The QR code follows the running tunnel by itself, also after you restart cloudflared, and until there is a tunnel it shows "Waiting for the tunnel" instead of a code phones can't open. To use a short link you made (bit.ly, TinyURL), type it into **Link for students**. Phones scan the QR code; for laptops, also post the link in the course chat.
 3. Students join with a nickname. Winners are called out by nickname, so no real names are collected.
 4. At the end, project the **Scoreboard** tab: the top 10 by nickname only. It ranks by most bots solved, then fewest turns (messages sent until each bot was solved), then the shortest time from the student's first prompt to their last solve. Reading the page before the first prompt costs nothing.
 5. The **Class stats** tab shows everyone's results, the AI providers and the judge statistics.
@@ -97,7 +97,7 @@ eduroam usually blocks connections between devices, so students can't open your 
 cloudflared tunnel --url http://localhost:8787
 ```
 
-Share the printed `https://….trycloudflare.com` URL and the `WORKSHOP_CODE`. When the workshop ends, stop the tunnel and the server (Ctrl+C). The URL stops working and all data is gone.
+Run cloudflared on the same computer as the lab: the dashboard asks it for the tunnel's address. Share the printed `https://….trycloudflare.com` URL and the `WORKSHOP_CODE`. When the workshop ends, stop the tunnel and the server (Ctrl+C). The URL stops working and all data is gone.
 
 ## Cost and abuse controls (`.env`)
 

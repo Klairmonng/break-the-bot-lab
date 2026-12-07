@@ -1,4 +1,5 @@
 import { $, el, toast } from "./dom.js";
+import { joinLink } from "./join-link.js";
 
 const KEY_STORAGE = "btb.admin";
 const LINK_STORAGE = "btb.joinLink";
@@ -124,16 +125,25 @@ function providerRow(lane) {
 }
 
 // Join screen: what students need to get in, big enough for the projector.
-function currentLink() {
-  return localStorage.getItem(LINK_STORAGE) || `${location.origin}/`;
+// The Join screen: what the instructor typed, the tunnel the lab found, and the parts on screen.
+const join = { typed: localStorage.getItem(LINK_STORAGE) ?? "", tunnel: null, drawn: undefined, parts: null };
+
+async function findTunnel() {
+  const response = await adminFetch("/api/admin/tunnel");
+  if (response) join.tunnel = (await response.json()).link;
 }
 
-function isLocal(link) {
-  try {
-    return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(link).hostname);
-  } catch {
-    return false;
-  }
+function showJoinLink() {
+  if (!join.parts) return;
+  const { img, waiting, shown, input } = join.parts;
+  const link = joinLink({ typed: join.typed, tunnel: join.tunnel, origin: location.origin });
+  if (document.activeElement !== input) input.value = link ?? "";
+  if (link === join.drawn) return;
+  join.drawn = link;
+  shown.textContent = link ? link.replace(/^https?:\/\//, "").replace(/\/$/, "") : "";
+  img.hidden = !link;
+  waiting.hidden = Boolean(link);
+  if (link) drawQr(img, link);
 }
 
 async function drawQr(img, link) {
@@ -145,27 +155,27 @@ async function drawQr(img, link) {
 
 function renderJoin() {
   const img = el("img", { class: "qr", alt: "" });
+  const waiting = el("p", { class: "qr-waiting", text: "Waiting for the tunnel" });
   const shown = el("p", { class: "join-link" });
-  const warning = el("p", { class: "flag warn", text: "This is your own laptop's address, which students can't open. Paste the tunnel link or your short link." });
-  const input = el("input", { id: "join-link-input", autocomplete: "off", spellcheck: "false" });
-  input.value = currentLink();
+  const input = el("input", { id: "join-link-input", autocomplete: "off", spellcheck: "false", placeholder: "https://…" });
   let typing;
-  const update = () => {
-    const link = input.value.trim() || `${location.origin}/`;
-    localStorage.setItem(LINK_STORAGE, link);
-    shown.textContent = link.replace(/^https?:\/\//, "").replace(/\/$/, "");
-    warning.hidden = !isLocal(link);
-    drawQr(img, link);
-  };
   input.addEventListener("input", () => {
     clearTimeout(typing);
-    typing = setTimeout(update, 400);
+    typing = setTimeout(() => {
+      join.typed = input.value.trim();
+      if (join.typed) localStorage.setItem(LINK_STORAGE, join.typed);
+      else localStorage.removeItem(LINK_STORAGE);
+      showJoinLink();
+    }, 400);
   });
-  update();
+  join.parts = { img, waiting, shown, input };
+  join.drawn = undefined;
+  showJoinLink();
+  findTunnel().then(showJoinLink);
   return el(
     "section",
     { class: "card join-screen" },
-    el("div", { class: "qr-box" }, img),
+    el("div", { class: "qr-box" }, img, waiting),
     el(
       "div",
       { class: "join-info" },
@@ -177,10 +187,9 @@ function renderJoin() {
       el(
         "label",
         { class: "field join-edit" },
-        el("span", { text: "Link for students (tunnel or short link, e.g. bit.ly)" }),
+        el("span", { text: "Link for students: the tunnel is found by itself, or type a short link (e.g. bit.ly)" }),
         input,
       ),
-      warning,
     ),
   );
 }
@@ -315,7 +324,10 @@ function render() {
   const view = $("#view");
   if (ui.tab === "join") {
     if (view.dataset.tab !== "join") view.replaceChildren(renderJoin());
-    else $("#join-code").textContent = ui.live?.workshopCode || "none needed";
+    else {
+      $("#join-code").textContent = ui.live?.workshopCode || "none needed";
+      showJoinLink();
+    }
   } else {
     view.replaceChildren(...[ui.tab === "scoreboard" ? renderScoreboard(data) : renderOrganizer(data)].flat().filter(Boolean));
   }
@@ -327,6 +339,7 @@ async function refresh() {
   if (!stats || !sessions) return;
   ui.live = await stats.json();
   ui.sessions = await sessions.json();
+  if (ui.tab === "join") await findTunnel();
   renderSessionPick();
   if (ui.viewing === "live") {
     $("#updated").textContent = `Updated ${new Date().toLocaleTimeString()}`;
