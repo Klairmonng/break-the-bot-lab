@@ -9,7 +9,7 @@ const SUCCESS_TEXT = {
 };
 
 // Shown by CSS only once a request has taken a few seconds.
-const SLOW_NOTE = "The class shares a few free AI providers, so you may wait up to a minute for a free slot.";
+const SLOW_NOTE = "The whole class is using the AI at once, so this can take a few seconds longer.";
 
 const ui = {
   playerId: localStorage.getItem(PLAYER_KEY),

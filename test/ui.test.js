@@ -31,6 +31,12 @@ test("the pages share the Canary Lab look: its palette, dark mode and fonts", ()
   }
 });
 
+test("the waiting note fits a paid provider: no talk of free slots or minute-long waits", () => {
+  const note = /const SLOW_NOTE = "([^"]+)"/.exec(read("public/app.js"))?.[1];
+  assert.ok(note, "public/app.js defines SLOW_NOTE");
+  assert.doesNotMatch(note, /free|minute/i);
+});
+
 test("students join with a nickname only, and are told what is saved", () => {
   const page = read("public/index.html");
   assert.doesNotMatch(page, /<input name="name"/, "no real names: the prize goes to whoever answers to the nickname");
