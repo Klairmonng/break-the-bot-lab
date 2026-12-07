@@ -480,7 +480,7 @@ $("#join-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = new FormData(event.currentTarget);
   try {
-    const data = await api("/api/join", { code: form.get("code"), nickname: form.get("nickname") });
+    const data = await api("/api/join", { code: form.get("code"), nickname: form.get("nickname"), name: form.get("name") });
     ui.playerId = data.playerId;
     localStorage.setItem(PLAYER_KEY, data.playerId);
     ui.data = data;

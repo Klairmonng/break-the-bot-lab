@@ -14,7 +14,13 @@ test("loadConfig falls back to free-tier friendly defaults", () => {
   assert.equal(config.maxLlmCalls, 5000);
   assert.equal(config.workshopCode, "");
   assert.equal(config.adminKey, "");
+  assert.equal(config.sessionName, "");
   assert.equal(config.mock, false);
+});
+
+test("loadConfig names the workshop session", () => {
+  assert.equal(loadConfig({ SESSION_NAME: "  IT  " }, []).sessionName, "IT");
+  assert.equal(loadConfig({ SESSION_NAME: "x".repeat(80) }, []).sessionName.length, 40);
 });
 
 test("loadConfig caps judge runs and ignores junk numbers", () => {

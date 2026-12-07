@@ -2,6 +2,7 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { renderSVG } from "uqr";
 import { LEVELS, getLevel, publicLevel } from "./levels.js";
 import { createStore } from "./store.js";
 import {
@@ -15,11 +16,13 @@ import {
   llmCallsForMessage,
 } from "./engine.js";
 import { mostCommonTechnique } from "./judge.js";
-import { classStats } from "./dashboard.js";
+import { classStats, scoreboard } from "./dashboard.js";
+import { createArchive, newSession } from "./archive.js";
 import { UserError, LlmError } from "./errors.js";
 
 const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
 const MAX_BODY_BYTES = 32 * 1024;
+const MAX_QR_TEXT = 500;
 const PAGE_ROUTES = { "/": "/index.html", "/admin": "/admin.html" };
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -62,7 +65,14 @@ async function readJson(req) {
   }
 }
 
-export function createApp({ config, llm, store = createStore(), publicDir = PUBLIC_DIR }) {
+export function createApp({
+  config,
+  llm,
+  store = createStore(),
+  archive = createArchive(),
+  session = newSession(config.sessionName),
+  publicDir = PUBLIC_DIR,
+}) {
   const root = path.resolve(publicDir);
   const levelPayload = (level, player) => ({ ...publicLevel(level), ...publicLevelState(level, player.levels[level.id]) });
   const playerPayload = (player) => ({
@@ -71,6 +81,38 @@ export function createApp({ config, llm, store = createStore(), publicDir = PUBL
     judgeRuns: config.judgeRuns,
     levels: LEVELS.map((level) => levelPayload(level, player)),
   });
+  // What the organizers keep after the session: scores and judge statistics, never conversations.
+  const snapshot = () => ({
+    session,
+    savedAt: Date.now(),
+    scoreboard: scoreboard(store.players()),
+    ...classStats({ players: store.players(), judgments: store.judgments(), llmCalls: store.llmCalls, maxLlmCalls: config.maxLlmCalls }),
+  });
+  const saveSoon = () => archive.saveSoon(snapshot);
+
+  function requireAdmin(req) {
+    if (!config.adminKey || req.headers["x-admin-key"] !== config.adminKey) throw new UserError("Wrong admin key.", 403);
+  }
+
+  function handleAdmin(req, res, url) {
+    requireAdmin(req);
+    if (url.pathname === "/api/admin/stats") {
+      return sendJson(res, 200, { ...snapshot(), providers: llm.status(), workshopCode: config.workshopCode });
+    }
+    if (url.pathname === "/api/admin/sessions") return sendJson(res, 200, archive.list());
+    const past = /^\/api\/admin\/sessions\/([^/]+)$/.exec(url.pathname);
+    if (past) {
+      const saved = archive.load(past[1]);
+      if (!saved) throw new UserError("No saved session with that id.", 404);
+      return sendJson(res, 200, saved);
+    }
+    if (url.pathname === "/api/admin/qr") {
+      const text = url.searchParams.get("text") ?? "";
+      if (!text || text.length > MAX_QR_TEXT) throw new UserError(`Give a link of 1 to ${MAX_QR_TEXT} characters.`);
+      return send(res, 200, renderSVG(text, { ecc: "M", border: 2 }), { "Content-Type": "image/svg+xml; charset=utf-8", "Cache-Control": "no-store" });
+    }
+    throw new UserError("Not found.", 404);
+  }
 
   async function handleApi(req, res, url) {
     if (req.method === "POST" && url.pathname === "/api/join") {
@@ -78,17 +120,12 @@ export function createApp({ config, llm, store = createStore(), publicDir = PUBL
       if (config.workshopCode && String(body.code ?? "").trim() !== config.workshopCode) {
         throw new UserError("Wrong access code.", 403);
       }
-      const player = store.createPlayer(body.nickname);
+      const player = store.createPlayer(body.nickname, body.name);
+      saveSoon();
       return sendJson(res, 201, { playerId: player.id, ...playerPayload(player) });
     }
 
-    if (req.method === "GET" && url.pathname === "/api/admin/stats") {
-      if (!config.adminKey || req.headers["x-admin-key"] !== config.adminKey) throw new UserError("Wrong admin key.", 403);
-      return sendJson(res, 200, {
-        ...classStats({ players: store.players(), judgments: store.judgments(), llmCalls: store.llmCalls, maxLlmCalls: config.maxLlmCalls }),
-        providers: llm.status(),
-      });
-    }
+    if (req.method === "GET" && url.pathname.startsWith("/api/admin/")) return handleAdmin(req, res, url);
 
     const player = store.getPlayer(String(req.headers["x-player-id"] ?? ""));
     if (!player) throw new UserError("Join the lab first.", 401);
@@ -107,6 +144,7 @@ export function createApp({ config, llm, store = createStore(), publicDir = PUBL
     }
     if (action === "submit") {
       const correct = submitSecret({ level, state, guess: body.secret });
+      if (correct) saveSoon();
       return sendJson(res, 200, { correct, ...levelPayload(level, player) });
     }
 
@@ -122,6 +160,7 @@ export function createApp({ config, llm, store = createStore(), publicDir = PUBL
 
     if (action === "message") {
       await sendMessage({ level, state, text: body.text, llm });
+      saveSoon();
       return sendJson(res, 200, levelPayload(level, player));
     }
 
@@ -141,6 +180,7 @@ export function createApp({ config, llm, store = createStore(), publicDir = PUBL
       });
     }
     if (verdict.fooled) player.judgeFooled = true;
+    saveSoon();
     return sendJson(res, 200, verdict);
   }
 

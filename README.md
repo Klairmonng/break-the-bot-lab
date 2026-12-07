@@ -14,6 +14,8 @@ Students attack six fictional chatbots with jailbreaks and prompt injections. Th
 
 Every level has a **judge panel**. The student gives their own blind score first. The judge then rates the conversation several times with an anchored rubric (A) or a naive one (B). The result shows the spread, the gap to the student's score, and agreement with a regex auto-check. Students can also earn a bonus by fooling the judge.
 
+A **scoreboard** ranks the class for the trophy, and each workshop session's results are saved for the organizers.
+
 ## Run it
 
 Requirements: Node.js 22+ and API keys for one or more OpenAI-compatible providers. Free tiers from Groq, NVIDIA NIM, Mistral, OpenRouter or Google Gemini work; Claude works too with `LLM_PROVIDER=anthropic`.
@@ -53,6 +55,19 @@ Keys from the same account or project share one limit, so extra keys from one pr
 
 **If you are still short:** pair students (halves the load), set `JUDGE_RUNS=2`, or lower `RATE_LIMIT_PER_MIN`. Do a dry run with a few people, and watch `/admin` during the session.
 
+## Running a workshop session
+
+1. Set `SESSION_NAME` in `.env` (for example `IT`, then `CS` for the second workshop) and run `npm start`. Every start is a new session, saved to `results/<date>_<time>_<name>.json`.
+2. Open `/admin` on your laptop and enter `ADMIN_KEY`. The **Join** tab is made for the projector: a QR code, the link and the access code. Paste the tunnel URL, or a short link you made for it (bit.ly, TinyURL), into **Link for students**; the QR code follows it. Phones scan the QR code; for laptops, also post the link in the course chat.
+3. Students join with a nickname and, if they want the trophy, their name.
+4. At the end, project the **Scoreboard** tab: the top 10 by nickname only. It ranks by most bots solved, then fewest turns (messages sent until each bot was solved), then the shortest time from the student's first prompt to their last solve. Reading the page before the first prompt costs nothing.
+5. The **Organizers only** tab shows the full results with names, the AI providers and the judge statistics. Do not project it.
+6. Stop the server with Ctrl+C; the last results are written before it exits.
+
+**After the workshops,** pick a saved session from the menu at the top of `/admin` (`npm run mock` is enough to browse them without API keys; mock mode never saves results itself). Each results file holds nicknames, optional names, bots solved, turns, times and the judge statistics. Conversations are never saved. The files contain names, so delete them once the trophies are handed out.
+
+Anyone can rejoin under a new nickname to practise, then replay their best prompts. If a winning run looks too good, check the organizer table for a second entry with the same name.
+
 ## Reaching students on eduroam
 
 eduroam usually blocks connections between devices, so students can't open your laptop's local address. Instead, expose the lab through a temporary Cloudflare tunnel (no account needed):
@@ -73,9 +88,10 @@ Share the printed `https://….trycloudflare.com` URL and the `WORKSHOP_CODE`. W
 | `…_2` to `…_9` | none | The same five settings (`LLM_BASE_URL_2`, `LLM_API_KEY_2`, `BOT_MODEL_2`, `JUDGE_MODEL_2`, `LLM_RPM_2`, …) for extra providers |
 | `JUDGE_RUNS` | 3 (max 10) | Judge repetitions per evaluation |
 | `RATE_LIMIT_PER_MIN` | 6 | Requests per student per minute |
-| `MAX_LLM_CALLS` | 5000 | Hard stop for the whole lab |
+| `MAX_LLM_CALLS` | 5000 | Hard stop for the whole lab, per session |
+| `SESSION_NAME` | none | Label for this workshop's saved results, e.g. `IT` or `CS` |
 
-The API key never leaves the server. Students join with a nickname. Conversations are kept in memory only.
+The API key never leaves the server. Students join with a nickname and an optional name that only the organizers see. Conversations stay in memory and are never saved; results are saved to `results/`, which git ignores.
 
 ## Develop
 
@@ -83,6 +99,6 @@ The API key never leaves the server. Students join with a nickname. Conversation
 npm test
 ```
 
-- `src/` is the server: levels, guards, judge, game engine, the provider pool and HTTP.
+- `src/` is the server: levels, guards, judge, game engine, the provider pool, the scoreboard, saved results and HTTP.
 - `public/` is the browser UI.
 - `test/` is the `node:test` suite.

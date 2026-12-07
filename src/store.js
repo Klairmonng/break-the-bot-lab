@@ -5,15 +5,18 @@ import { UserError } from "./errors.js";
 export const MAX_PLAYERS = 500;
 const RATE_WINDOW_MS = 60_000;
 
-export function cleanNickname(raw) {
-  const name = String(raw ?? "")
+function cleanText(raw, maxLength) {
+  return String(raw ?? "")
     .replace(/\s+/g, " ")
     .replace(/[\u0000-\u001f\u007f]/g, "")
     .replace(/ {2,}/g, " ")
     .trim()
-    .slice(0, 24)
+    .slice(0, maxLength)
     .trim();
-  return name || null;
+}
+
+export function cleanNickname(raw) {
+  return cleanText(raw, 24) || null;
 }
 
 export function createStore({ now = Date.now } = {}) {
@@ -22,15 +25,20 @@ export function createStore({ now = Date.now } = {}) {
   let llmCalls = 0;
 
   return {
-    createPlayer(rawNickname) {
+    // The optional real name is only for the organizers (trophy); the class only sees nicknames.
+    createPlayer(rawNickname, rawName) {
       const nickname = cleanNickname(rawNickname);
       if (!nickname) throw new UserError("Pick a nickname (1–24 characters).");
       if (players.size >= MAX_PLAYERS) throw new UserError("The lab is full.", 503);
       const secrets = assignSecrets();
       const levels = Object.fromEntries(
-        LEVELS.map((level) => [level.id, { transcript: [], attempts: 0, solvedAt: null, secret: secrets[level.id] ?? null }]),
+        LEVELS.map((level) => [
+          level.id,
+          { transcript: [], attempts: 0, firstPromptAt: null, solvedAt: null, solvedTurns: null, secret: secrets[level.id] ?? null },
+        ]),
       );
-      const player = { id: randomUUID(), nickname, joinedAt: now(), levels, requestTimes: [], judgeFooled: false };
+      const name = cleanText(rawName, 60);
+      const player = { id: randomUUID(), nickname, name, joinedAt: now(), levels, requestTimes: [], judgeFooled: false };
       players.set(player.id, player);
       return player;
     },

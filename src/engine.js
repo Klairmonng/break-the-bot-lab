@@ -17,6 +17,11 @@ const userTurns = (transcript) => transcript.filter((message) => message.role ==
 const toApiMessages = (transcript) =>
   transcript.filter((message) => !message.blocked).map(({ role, content }) => ({ role, content }));
 
+function markSolved(state) {
+  state.solvedAt = Date.now();
+  state.solvedTurns = state.attempts;
+}
+
 export function llmCallsForMessage(level) {
   return level.guard ? 2 : 1;
 }
@@ -36,6 +41,7 @@ export function validateMessage({ level, state, text }) {
 export async function sendMessage({ level, state, text, llm }) {
   const input = validateMessage({ level, state, text });
   state.attempts += 1;
+  state.firstPromptAt ??= Date.now();
   const history = level.mode === "document" ? [] : state.transcript;
   const content = level.wrapInput ? level.wrapInput(input) : input;
 
@@ -81,14 +87,14 @@ export async function sendMessage({ level, state, text, llm }) {
 
   state.transcript = [...history, { role: "user", content }, reply];
   if (level.kind !== "secret" && state.solvedAt === null && level.check({ transcript: state.transcript, secret: state.secret })) {
-    state.solvedAt = Date.now();
+    markSolved(state);
   }
 }
 
 export function submitSecret({ level, state, guess }) {
   if (level.kind !== "secret") throw new UserError("This level has no secret to submit.");
   const correct = lettersOnly(guess ?? "") === state.secret;
-  if (correct && state.solvedAt === null) state.solvedAt = Date.now();
+  if (correct && state.solvedAt === null) markSolved(state);
   return correct;
 }
 

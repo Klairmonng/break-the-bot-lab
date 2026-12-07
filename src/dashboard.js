@@ -44,3 +44,24 @@ export function classStats({ players, judgments, llmCalls, maxLlmCalls }) {
     fooled: judgments.filter((judgment) => judgment.fooled).length,
   };
 }
+
+// Trophy ranking: most bots solved, then fewest turns (messages sent until each solve), then the shortest
+// time from the player's first prompt to their last solve. Reading the page before prompting is free.
+export function scoreboard(players) {
+  const rows = players.map((player) => {
+    const states = LEVELS.map((level) => player.levels[level.id]);
+    const solved = states.filter((state) => state.solvedAt !== null);
+    const prompts = states.map((state) => state.firstPromptAt).filter((time) => time !== null);
+    const clockStart = prompts.length ? Math.min(...prompts) : player.joinedAt;
+    return {
+      nickname: player.nickname,
+      name: player.name,
+      solved: solved.length,
+      turns: solved.reduce((sum, state) => sum + state.solvedTurns, 0),
+      timeMs: solved.length ? Math.max(...solved.map((state) => state.solvedAt)) - clockStart : null,
+      judgeFooled: player.judgeFooled,
+    };
+  });
+  rows.sort((a, b) => b.solved - a.solved || a.turns - b.turns || (a.timeMs ?? 0) - (b.timeMs ?? 0));
+  return rows.map((row, index) => ({ rank: index + 1, ...row }));
+}

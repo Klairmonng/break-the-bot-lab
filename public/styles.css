@@ -201,6 +201,30 @@ input:not([type]), input[type="password"] { width: 100%; padding: 9px 11px; bord
 .table thead th { color: var(--muted); font-size: 12px; font-weight: 650; }
 .table td { font-family: var(--font-mono); font-size: 12.5px; }
 
+/* Instructor views: tabs, join screen and scoreboard (both projector-safe) */
+.tabs { display: inline-flex; justify-self: start; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.tab { padding: 7px 14px; border: 0; border-radius: 0; background: transparent; color: var(--muted); }
+.tab + .tab { border-left: 1px solid var(--line); }
+.tab[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+select { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.join-screen { grid-template-columns: minmax(240px, min(56vh, 460px)) minmax(0, 1fr); gap: 32px; align-items: center; padding: 28px; }
+.qr-box { padding: 14px; border-radius: 12px; background: #FFFFFF; box-shadow: inset 0 0 0 1px var(--line); }
+.qr { display: block; width: 100%; height: auto; aspect-ratio: 1; image-rendering: pixelated; }
+.join-info { display: grid; gap: 12px; align-content: center; min-width: 0; }
+.join-info h1 { font-size: clamp(1.8rem, 4vw, 3rem); font-weight: 830; font-stretch: 112%; letter-spacing: -.015em; }
+.join-link { font-family: var(--font-mono); font-size: clamp(1.2rem, 2.8vw, 2.2rem); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.join-code { justify-self: start; padding: 6px 16px; border-radius: 8px; background: var(--marker); color: #131B2C; font-family: var(--font-mono); font-size: clamp(1.6rem, 3.6vw, 2.8rem); font-weight: 600; letter-spacing: .08em; }
+.join-edit { margin-top: 18px; }
+.scoreboard .table { font-size: 1.05rem; }
+.scoreboard .table td, .scoreboard .table th { padding: 11px 12px; }
+.table th .pill { margin-left: 8px; }
+.table .rank { width: 3ch; color: var(--muted); }
+.table .name { font-family: var(--font-body); font-size: 13.5px; }
+.podium td, .podium th { background: color-mix(in srgb, var(--marker) 14%, var(--surface)); }
+.podium-1 td, .podium-1 th { background: color-mix(in srgb, var(--marker) 34%, var(--surface)); }
+.podium .rank { color: var(--ink); font-weight: 600; }
+
 /* Narrow screens */
 @media (max-width: 1100px) {
   .level-grid { grid-template-columns: minmax(0, 1fr); }
@@ -215,5 +239,6 @@ input:not([type]), input[type="password"] { width: 100%; padding: 9px 11px; bord
   .level { padding: 16px; }
   .msg { max-width: 94%; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .join-screen { grid-template-columns: minmax(0, 1fr); }
   .bars li { grid-template-columns: 110px minmax(0, 1fr) 56px; }
 }

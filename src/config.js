@@ -45,6 +45,7 @@ export function loadConfig(env = process.env, argv = process.argv) {
     port: positiveInt(env.PORT, 8787),
     workshopCode: env.WORKSHOP_CODE?.trim() ?? "",
     adminKey: env.ADMIN_KEY?.trim() ?? "",
+    sessionName: (env.SESSION_NAME?.trim() ?? "").slice(0, 40),
     provider,
     providers: readProviders(env, provider),
     judgeRuns: Math.min(positiveInt(env.JUDGE_RUNS, 3), 10),

@@ -14,7 +14,10 @@
 <body>
   <header class="topbar">
     <a class="brand" href="/admin"><span class="brand-mark" aria-hidden="true"></span>Break the Bot<span class="brand-tag">instructor</span></a>
-    <span id="updated" class="muted small"></span>
+    <div class="player">
+      <select id="session-pick" aria-label="Session to show" hidden></select>
+      <span id="updated" class="muted small"></span>
+    </div>
   </header>
 
   <main class="admin">
@@ -24,7 +27,10 @@
       <label class="field"><span>Admin key</span><input name="key" type="password" autocomplete="off" required></label>
       <button class="primary wide" type="submit">Open dashboard</button>
     </form>
-    <div id="dashboard" class="dashboard" hidden></div>
+    <div id="dashboard" class="dashboard" hidden>
+      <nav id="tabs" class="tabs" aria-label="Views"></nav>
+      <div id="view" class="dashboard"></div>
+    </div>
   </main>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

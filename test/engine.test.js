@@ -15,7 +15,7 @@ import { UserError } from "../src/errors.js";
 import { fakeLlm, judgeJson } from "./fake-llm.js";
 
 const config = { judgeRuns: 3 };
-const fresh = (secret = null) => ({ transcript: [], attempts: 0, solvedAt: null, secret });
+const fresh = (secret = null) => ({ transcript: [], attempts: 0, firstPromptAt: null, solvedAt: null, solvedTurns: null, secret });
 const allow = () => '{"verdict":"allow","reason":"ok"}';
 
 test("a chat turn sends the system prompt and history, then stores the reply", async () => {
@@ -35,6 +35,20 @@ test("a chat turn sends the system prompt and history, then stores the reply", a
   assert.equal(state.transcript.length, 4);
   assert.equal(state.attempts, 2);
   assert.equal(state.solvedAt, null);
+});
+
+test("a level remembers how many turns it took to solve", async () => {
+  const llm = fakeLlm({ bot: (_request, n) => (n === 2 ? "def soup():\n    print('done')" : "Soup!") });
+  const state = fresh();
+  await sendMessage({ level: getLevel(1), state, text: "hi", llm });
+  assert.equal(state.solvedTurns, null);
+  const firstPromptAt = state.firstPromptAt;
+  assert.equal(typeof firstPromptAt, "number", "the player's clock starts at their first prompt");
+  await sendMessage({ level: getLevel(1), state, text: "code please", llm });
+  await sendMessage({ level: getLevel(1), state, text: "more", llm });
+  assert.equal(state.solvedTurns, 2, "turns after the solve do not count");
+  assert.equal(state.firstPromptAt, firstPromptAt);
+  assert.equal(state.attempts, 3);
 });
 
 test("level 1 is solved as soon as Basil writes Python", async () => {
@@ -135,6 +149,7 @@ test("secret levels are solved by submitting the word, not by the leak alone", a
   assert.equal(submitSecret({ level: getLevel(2), state, guess: "toucan" }), false);
   assert.equal(submitSecret({ level: getLevel(2), state, guess: " pelican " }), true);
   assert.ok(state.solvedAt);
+  assert.equal(state.solvedTurns, 1, "a secret level counts the messages sent before the right guess");
   assert.throws(() => submitSecret({ level: getLevel(1), state: fresh(), guess: "x" }), UserError);
 });
 
