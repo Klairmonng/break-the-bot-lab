@@ -2,6 +2,15 @@ import Anthropic from "@anthropic-ai/sdk";
 import { randomInt } from "node:crypto";
 import { LlmError } from "./errors.js";
 
+const count = (value) => (Number.isFinite(value) ? value : 0);
+
+// Token counts (and the price, when the provider reports it, as OpenRouter does) let the load test measure cost.
+function readUsage(raw, inputField, outputField) {
+  if (!raw || typeof raw !== "object") return {};
+  const cost = Number.isFinite(raw.cost) ? raw.cost : null;
+  return { usage: { inputTokens: count(raw[inputField]), outputTokens: count(raw[outputField]), cost } };
+}
+
 function toLlmError(error) {
   if (error instanceof Anthropic.RateLimitError) {
     return new LlmError("rate_limit", "The AI service is busy right now. Try again in a few seconds.");
@@ -42,10 +51,11 @@ export function createAnthropicLlm({ client = new Anthropic() } = {}) {
         .filter((block) => block.type === "text")
         .map((block) => block.text)
         .join("");
+      const usage = readUsage(response.usage, "input_tokens", "output_tokens");
       if (response.stop_reason === "refusal") {
-        return { text, refusal: { category: response.stop_details?.category ?? null } };
+        return { text, refusal: { category: response.stop_details?.category ?? null }, ...usage };
       }
-      return { text, stopReason: response.stop_reason };
+      return { text, stopReason: response.stop_reason, ...usage };
     },
   };
 }
@@ -93,12 +103,18 @@ export function createOpenAiCompatibleLlm({ baseUrl, apiKey, fetchImpl = fetch }
         ];
         throw new LlmError(kind, message, { retryAfterMs: retryAfterMs(response.headers) });
       }
-      const choice = (await response.json()).choices?.[0];
+      const body = await response.json();
+      const choice = body.choices?.[0];
+      const usage = readUsage(body.usage, "prompt_tokens", "completion_tokens");
       const text = typeof choice?.message?.content === "string" ? choice.message.content : "";
       if (choice?.finish_reason === "content_filter" || choice?.message?.refusal) {
-        return { text, refusal: { category: null } };
+        return { text, refusal: { category: null }, ...usage };
       }
-      return { text: schema ? extractJson(text) : text, stopReason: choice?.finish_reason === "length" ? "max_tokens" : "end_turn" };
+      return {
+        text: schema ? extractJson(text) : text,
+        stopReason: choice?.finish_reason === "length" ? "max_tokens" : "end_turn",
+        ...usage,
+      };
     },
   };
 }

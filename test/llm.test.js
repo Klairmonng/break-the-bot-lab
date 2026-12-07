@@ -160,6 +160,22 @@ test("OpenAI-compatible rate limits pass on how long the provider asks us to wai
   await assert.rejects(ask(openAi(vague.impl)), (thrown) => thrown.kind === "rate_limit" && thrown.retryAfterMs === undefined);
 });
 
+test("OpenAI-compatible answers pass on token usage and the cost the provider reports", async () => {
+  const usage = { prompt_tokens: 812, completion_tokens: 95, total_tokens: 907, cost: 0.0000974 };
+  const reply = await ask(openAi(fakeFetch({ json: { ...chat("Hi").json, usage } }).impl));
+  assert.deepEqual(reply.usage, { inputTokens: 812, outputTokens: 95, cost: 0.0000974 });
+  const noCost = await ask(openAi(fakeFetch({ json: { ...chat("Hi").json, usage: { prompt_tokens: 5, completion_tokens: 1 } } }).impl));
+  assert.deepEqual(noCost.usage, { inputTokens: 5, outputTokens: 1, cost: null }, "providers other than OpenRouter report no cost");
+  const filtered = await ask(openAi(fakeFetch({ json: { ...chat("", "content_filter").json, usage } }).impl));
+  assert.equal(filtered.usage.inputTokens, 812, "a filtered answer is still billed");
+  assert.equal("usage" in (await ask(openAi(fakeFetch(chat("Hi")).impl))), false);
+});
+
+test("Claude answers pass on token usage", async () => {
+  const client = fakeClient({ content: [{ type: "text", text: "Hi" }], stop_reason: "end_turn", usage: { input_tokens: 40, output_tokens: 7 } });
+  assert.deepEqual((await ask(createAnthropicLlm({ client }))).usage, { inputTokens: 40, outputTokens: 7, cost: null });
+});
+
 test("OpenAI-compatible requests that time out say so", async () => {
   const timeout = new DOMException("The operation was aborted due to timeout", "TimeoutError");
   await assert.rejects(ask(openAi(fakeFetch(timeout).impl)), (thrown) => thrown.kind === "network" && /in time/.test(thrown.message));
