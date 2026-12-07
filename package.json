@@ -1,6 +1,6 @@
 {
   "name": "break-the-bot-lab",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "description": "Hands-on lab for the 'Break the Bot' workshop: jailbreaking, prompt injection and LLM-as-judge.",
   "type": "module",
@@ -13,6 +13,7 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.16.0"
+    "@anthropic-ai/sdk": "^1.16.0",
+    "uqr": "^0.1.3"
   }
 }

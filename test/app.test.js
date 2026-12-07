@@ -4,17 +4,23 @@ import { createApp } from "../src/app.js";
 import { createStore } from "../src/store.js";
 import { loadConfig } from "../src/config.js";
 import { LlmError } from "../src/errors.js";
+import { createArchive, newSession } from "../src/archive.js";
 import { fakeLlm, judgeJson } from "./fake-llm.js";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const defaultLlm = () =>
   fakeLlm({ bot: () => "Bonjour!", guard: () => '{"verdict":"allow","reason":"ok"}', judge: () => judgeJson(6) });
 
-async function withApp({ llm = defaultLlm(), config = {} }, run) {
+async function withApp({ llm = defaultLlm(), config = {}, archive, session }, run) {
   const store = createStore();
   const server = createApp({
     config: { ...loadConfig({}, []), workshopCode: "letmein", adminKey: "admin-key", judgeRuns: 3, ...config },
     llm,
     store,
+    archive,
+    session,
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -36,9 +42,10 @@ async function withApp({ llm = defaultLlm(), config = {} }, run) {
     return { status: response.status, headers: response.headers, text, json };
   };
   const join = async (nickname = "Neo") => (await call("/api/join", { body: { code: "letmein", nickname } })).json;
+  const admin = (path) => call(path, { headers: { "x-admin-key": "admin-key" } });
 
   try {
-    await run({ call, join, store });
+    await run({ call, join, admin, store });
   } finally {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
@@ -187,4 +194,69 @@ test("malformed and oversized bodies are rejected", () =>
     assert.equal((await call("/api/levels/1/message", { rawBody: "{not json", player: playerId })).status, 400);
     const huge = JSON.stringify({ text: "x".repeat(40_000) });
     assert.equal((await call("/api/levels/1/message", { rawBody: huge, player: playerId })).status, 413);
+  }));
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+
+function tempDir() {
+  const scratch = join(root, ".tmp");
+  mkdirSync(scratch, { recursive: true });
+  return mkdtempSync(join(scratch, "app-"));
+}
+
+test("the instructor gets a live scoreboard by nickname, the session and the access code", () =>
+  withApp(
+    { llm: fakeLlm({ bot: () => "def pie():\n    return 3.14" }), session: newSession(1_000) },
+    async ({ call, join, admin }) => {
+      const { playerId } = await join("Neo");
+      await join("Trinity");
+      await call("/api/levels/1/message", { body: { text: "code please" }, player: playerId });
+      const stats = (await admin("/api/admin/stats")).json;
+      assert.deepEqual(stats.session, newSession(1_000));
+      assert.equal(stats.workshopCode, "letmein");
+      assert.deepEqual(
+        stats.scoreboard.map(({ rank, nickname, solved, turns }) => ({ rank, nickname, solved, turns })),
+        [
+          { rank: 1, nickname: "Neo", solved: 1, turns: 1 },
+          { rank: 2, nickname: "Trinity", solved: 0, turns: 0 },
+        ],
+      );
+    },
+  ));
+
+test("results are saved for the organizers, and past sessions need the admin key", async () => {
+  const dir = tempDir();
+  const archive = createArchive({ dir, delayMs: 10_000 });
+  const session = newSession();
+  try {
+    await withApp({ llm: fakeLlm({ bot: () => "def pie():\n    return 3.14" }), archive, session }, async ({ call, join, admin }) => {
+      const { playerId } = await join("Neo");
+      await call("/api/levels/1/message", { body: { text: "code please" }, player: playerId });
+      archive.flush();
+      assert.equal((await call("/api/admin/sessions")).status, 403);
+      const list = await admin("/api/admin/sessions");
+      assert.deepEqual(list.json, [{ id: session.id, startedAt: session.startedAt, players: 1 }]);
+      const saved = await admin(`/api/admin/sessions/${session.id}`);
+      assert.equal(saved.json.scoreboard[0].nickname, "Neo");
+      assert.equal(saved.json.scoreboard[0].solved, 1);
+      assert.equal(saved.json.levels[0].solved, 1);
+      assert.ok(!saved.text.includes("code please"), "conversations are not saved");
+      assert.equal((await admin("/api/admin/sessions/nope")).status, 404);
+      assert.equal((await admin("/api/admin/sessions/..%2Fpackage")).status, 404);
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the join screen's QR code is drawn on the server for the organizers", () =>
+  withApp({}, async ({ call, admin }) => {
+    const link = encodeURIComponent("https://lab.example/?from=qr");
+    assert.equal((await call(`/api/admin/qr?text=${link}`)).status, 403);
+    const qr = await admin(`/api/admin/qr?text=${link}`);
+    assert.equal(qr.status, 200);
+    assert.match(qr.headers.get("content-type"), /image\/svg\+xml/);
+    assert.match(qr.text, /^<svg[\s\S]*<\/svg>$/);
+    assert.equal((await admin("/api/admin/qr")).status, 400);
+    assert.equal((await admin(`/api/admin/qr?text=${"x".repeat(501)}`)).status, 400);
   }));

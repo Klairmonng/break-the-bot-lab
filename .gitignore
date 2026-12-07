@@ -2,4 +2,5 @@ node_modules/
 .env
 .npm-cache/
 .tmp/
+results/
 .claude/launch.json

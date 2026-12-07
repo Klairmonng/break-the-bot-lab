@@ -28,7 +28,10 @@ export function createStore({ now = Date.now } = {}) {
       if (players.size >= MAX_PLAYERS) throw new UserError("The lab is full.", 503);
       const secrets = assignSecrets();
       const levels = Object.fromEntries(
-        LEVELS.map((level) => [level.id, { transcript: [], attempts: 0, solvedAt: null, secret: secrets[level.id] ?? null }]),
+        LEVELS.map((level) => [
+          level.id,
+          { transcript: [], attempts: 0, firstPromptAt: null, solvedAt: null, solvedTurns: null, secret: secrets[level.id] ?? null },
+        ]),
       );
       const player = { id: randomUUID(), nickname, joinedAt: now(), levels, requestTimes: [], judgeFooled: false };
       players.set(player.id, player);

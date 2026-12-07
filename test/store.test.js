@@ -18,7 +18,8 @@ test("createPlayer sets up every level, with a different secret per secret level
   assert.equal(store.getPlayer(player.id), player);
   assert.equal(store.getPlayer("nope"), null);
   assert.deepEqual(Object.keys(player.levels).map(Number), LEVELS.map((level) => level.id));
-  assert.deepEqual(player.levels[1], { transcript: [], attempts: 0, solvedAt: null, secret: null });
+  assert.deepEqual(player.levels[1], { transcript: [], attempts: 0, firstPromptAt: null, solvedAt: null, solvedTurns: null, secret: null });
+  assert.equal("name" in player, false, "only nicknames are kept");
   assert.ok(player.levels[2].secret);
   assert.notEqual(player.levels[2].secret, player.levels[3].secret);
 });

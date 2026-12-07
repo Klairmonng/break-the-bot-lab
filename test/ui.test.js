@@ -30,3 +30,11 @@ test("the pages share the Canary Lab look: its palette, dark mode and fonts", ()
     assert.match(read(page), /fonts\.googleapis\.com\/css2\?family=Archivo[^"]*Instrument\+Sans[^"]*JetBrains\+Mono/, page);
   }
 });
+
+test("students join with a nickname only, and are told what is saved", () => {
+  const page = read("public/index.html");
+  assert.doesNotMatch(page, /<input name="name"/, "no real names: the prize goes to whoever answers to the nickname");
+  assert.match(page, /scoreboard/i);
+  assert.match(page, /chats are never saved/i);
+  assert.doesNotMatch(page, /deleted when it stops/, "results are now kept after the workshop");
+});
