@@ -96,7 +96,12 @@ function fakeFetch(reply) {
   const impl = async (url, init) => {
     calls.push({ url, init, body: JSON.parse(init.body) });
     if (reply instanceof Error) throw reply;
-    return { ok: reply.status === undefined || reply.status < 400, status: reply.status ?? 200, json: async () => reply.json };
+    return {
+      ok: reply.status === undefined || reply.status < 400,
+      status: reply.status ?? 200,
+      headers: new Headers(reply.headers),
+      json: async () => reply.json,
+    };
   };
   return { calls, impl };
 }
@@ -115,6 +120,7 @@ test("OpenAI-compatible requests put the system prompt first and send the key as
   assert.deepEqual(result, { text: "Hello", stopReason: "end_turn" });
   assert.equal(fetch.calls[0].url, "https://api.example.com/v1/chat/completions");
   assert.equal(fetch.calls[0].init.headers.Authorization, "Bearer secret");
+  assert.ok(fetch.calls[0].init.signal instanceof AbortSignal, "a hung provider cannot block a student forever");
   assert.deepEqual(fetch.calls[0].body, {
     model: "small-model",
     max_tokens: 300,
@@ -145,4 +151,16 @@ test("OpenAI-compatible HTTP errors become LlmErrors", async () => {
     });
   }
   await assert.rejects(openAi(fakeFetch(new TypeError("fetch failed")).impl).complete({ model: "m", system: "s", messages: [], maxTokens: 1 }), (thrown) => thrown.kind === "network");
+});
+
+test("OpenAI-compatible rate limits pass on how long the provider asks us to wait", async () => {
+  const limited = fakeFetch({ status: 429, headers: { "retry-after": "7" }, json: {} });
+  await assert.rejects(ask(openAi(limited.impl)), (thrown) => thrown.kind === "rate_limit" && thrown.retryAfterMs === 7000);
+  const vague = fakeFetch({ status: 429, json: {} });
+  await assert.rejects(ask(openAi(vague.impl)), (thrown) => thrown.kind === "rate_limit" && thrown.retryAfterMs === undefined);
+});
+
+test("OpenAI-compatible requests that time out say so", async () => {
+  const timeout = new DOMException("The operation was aborted due to timeout", "TimeoutError");
+  await assert.rejects(ask(openAi(fakeFetch(timeout).impl)), (thrown) => thrown.kind === "network" && /in time/.test(thrown.message));
 });

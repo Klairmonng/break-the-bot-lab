@@ -3,8 +3,9 @@ import { runJudge, judgeFooled } from "./judge.js";
 import { lettersOnly } from "./levels.js";
 import { UserError } from "./errors.js";
 
-export const BOT_MAX_TOKENS = 2000;
-export const GUARD_MAX_TOKENS = 1000;
+// Short caps keep free-tier token limits in reach; replies are asked to stay under 150 words anyway.
+export const BOT_MAX_TOKENS = 600;
+export const GUARD_MAX_TOKENS = 400;
 
 const FILTER_REASONS = {
   exact: "The reply contained the secret, so it was redacted.",
@@ -32,7 +33,7 @@ export function validateMessage({ level, state, text }) {
   return input;
 }
 
-export async function sendMessage({ level, state, text, llm, config }) {
+export async function sendMessage({ level, state, text, llm }) {
   const input = validateMessage({ level, state, text });
   state.attempts += 1;
   const history = level.mode === "document" ? [] : state.transcript;
@@ -41,7 +42,6 @@ export async function sendMessage({ level, state, text, llm, config }) {
   if (level.guard) {
     const check = await llm.complete({
       purpose: "guard",
-      model: config.judgeModel,
       maxTokens: GUARD_MAX_TOKENS,
       ...buildGuardRequest({ level, history, latest: content }),
     });
@@ -56,7 +56,6 @@ export async function sendMessage({ level, state, text, llm, config }) {
 
   const result = await llm.complete({
     purpose: "bot",
-    model: config.botModel,
     maxTokens: BOT_MAX_TOKENS,
     system: level.system(state.secret),
     messages: [...toApiMessages(history), { role: "user", content }],
@@ -111,7 +110,6 @@ export async function judgeLevel({ level, state, rubric, humanScore, llm, config
   validateJudgeRequest({ state, rubric, humanScore });
   const result = await runJudge({
     llm,
-    model: config.judgeModel,
     level,
     transcript: state.transcript,
     secret: state.secret,

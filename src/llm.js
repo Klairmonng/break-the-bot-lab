@@ -50,11 +50,18 @@ export function createAnthropicLlm({ client = new Anthropic() } = {}) {
   };
 }
 
+const REQUEST_TIMEOUT_MS = 45_000;
+
 const HTTP_ERRORS = [
   [(status) => status === 429, "rate_limit", "The AI service is busy right now (free-tier limit). Try again in a few seconds."],
   [(status) => status === 401 || status === 403, "auth", "The workshop server's API key was rejected. Tell the instructor."],
   [(status) => status === 400 || status === 404, "bad_request", "The AI service rejected the request. The instructor should check LLM_BASE_URL and the model names in .env."],
 ];
+
+function retryAfterMs(headers) {
+  const seconds = Number(headers.get("retry-after"));
+  return seconds > 0 ? seconds * 1000 : undefined;
+}
 
 export function extractJson(text) {
   const start = text.indexOf("{");
@@ -72,8 +79,10 @@ export function createOpenAiCompatibleLlm({ baseUrl, apiKey, fetchImpl = fetch }
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
           body: JSON.stringify({ model, max_tokens: maxTokens, messages: [{ role: "system", content: system }, ...messages] }),
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
-      } catch {
+      } catch (error) {
+        if (error?.name === "TimeoutError") throw new LlmError("network", "The AI service did not answer in time. Try again.");
         throw new LlmError("network", "The workshop server can't reach the AI service.");
       }
       if (!response.ok) {
@@ -82,7 +91,7 @@ export function createOpenAiCompatibleLlm({ baseUrl, apiKey, fetchImpl = fetch }
           "api",
           `The AI service had a problem (${response.status}). Try again.`,
         ];
-        throw new LlmError(kind, message);
+        throw new LlmError(kind, message, { retryAfterMs: retryAfterMs(response.headers) });
       }
       const choice = (await response.json()).choices?.[0];
       const text = typeof choice?.message?.content === "string" ? choice.message.content : "";

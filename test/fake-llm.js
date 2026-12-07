@@ -2,6 +2,7 @@ export function fakeLlm(handlers = {}) {
   const calls = [];
   return {
     calls,
+    status: () => ({ queued: 0, lanes: [] }),
     async complete(request) {
       calls.push(request);
       const handler = handlers[request.purpose];

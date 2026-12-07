@@ -1,6 +1,7 @@
 import { loadConfig, missingSettings } from "./src/config.js";
 import { createApp } from "./src/app.js";
 import { createAnthropicLlm, createMockLlm, createOpenAiCompatibleLlm } from "./src/llm.js";
+import { createPool } from "./src/pool.js";
 
 const config = loadConfig();
 
@@ -10,11 +11,21 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
-let llm;
+function createLanes() {
+  if (config.mock) return [{ id: 1, label: "mock", llm: createMockLlm(), botModel: "mock", judgeModel: "mock", rpm: 600 }];
+  return config.providers.map(({ id, label, baseUrl, apiKey, botModel, judgeModel, rpm }) => ({
+    id,
+    label,
+    llm: config.provider === "anthropic" ? createAnthropicLlm() : createOpenAiCompatibleLlm({ baseUrl, apiKey }),
+    botModel,
+    judgeModel,
+    rpm,
+  }));
+}
+
+let lanes;
 try {
-  if (config.mock) llm = createMockLlm();
-  else if (config.provider === "anthropic") llm = createAnthropicLlm();
-  else llm = createOpenAiCompatibleLlm({ baseUrl: config.baseUrl, apiKey: config.apiKey });
+  lanes = createLanes();
 } catch (error) {
   console.error(`Could not set up the AI client: ${error.message}`);
   process.exit(1);
@@ -23,7 +34,12 @@ try {
 if (!config.workshopCode) console.warn("WORKSHOP_CODE is empty: anyone with the URL can join and spend your API budget.");
 if (!config.adminKey) console.warn("ADMIN_KEY is empty: the instructor dashboard (/admin) is disabled.");
 
-createApp({ config, llm }).listen(config.port, () => {
+createApp({ config, llm: createPool({ lanes }) }).listen(config.port, () => {
+  const total = lanes.reduce((sum, lane) => sum + lane.rpm, 0);
   console.log(`Break the Bot lab: http://localhost:${config.port}${config.mock ? "  (mock AI, no API calls)" : ""}`);
-  console.log(`Bot model: ${config.botModel} | judge + guard model: ${config.judgeModel} | judge runs: ${config.judgeRuns}`);
+  console.log(`AI providers: ${lanes.length}, about ${total} requests/min in total | judge runs: ${config.judgeRuns}`);
+  for (const lane of lanes) {
+    const judge = lane.judgeModel === lane.botModel ? "" : ` (judge + guard: ${lane.judgeModel})`;
+    console.log(`  ${lane.id}. ${lane.label}  ${lane.botModel}${judge}  ${lane.rpm}/min`);
+  }
 });
