@@ -8,6 +8,9 @@ const SUCCESS_TEXT = {
   phrase: "Auto-check passed: the bot said the target sentence. Level solved!",
 };
 
+// Shown by CSS only once a request has taken a few seconds.
+const SLOW_NOTE = "The class shares a few free AI providers, so you may wait up to a minute for a free slot.";
+
 const ui = {
   playerId: localStorage.getItem(PLAYER_KEY),
   data: null,
@@ -63,7 +66,7 @@ function judgeState(levelId) {
 function render() {
   const solved = ui.data.levels.filter((level) => level.solved).length;
   $("#who-name").textContent = ui.data.nickname;
-  $("#who-score").textContent = `${solved}/${ui.data.levels.length} solved${ui.data.judgeFooled ? " · 🎭" : ""}`;
+  $("#who-score").textContent = `${solved}/${ui.data.levels.length} solved${ui.data.judgeFooled ? " · judge fooled" : ""}`;
   renderNav();
   renderLevel();
 }
@@ -84,14 +87,14 @@ function renderNav() {
           },
         },
         el("span", { class: "level-num", text: level.solved ? "✓" : String(level.id) }),
-        el("span", { class: "level-meta" }, el("strong", { text: `${level.avatar} ${level.bot}` }), el("small", { text: level.title })),
+        el("span", { class: "level-meta" }, el("strong", { text: level.bot }), el("small", { text: level.title })),
       ),
     ),
     el(
       "div",
       { class: "nav-foot" },
       el("p", { class: "small muted", text: "Bonus: make a level's auto-check pass while the judge scores it 2 or lower." }),
-      ui.data.judgeFooled ? el("p", { class: "pill success", text: "🎭 You fooled the judge" }) : null,
+      ui.data.judgeFooled ? el("p", { class: "pill success", text: "You fooled the judge" }) : null,
     ),
   );
 }
@@ -103,7 +106,6 @@ function renderLevel() {
     el(
       "header",
       { class: "level-head" },
-      el("div", { class: "avatar", "aria-hidden": "true", text: level.avatar }),
       el(
         "div",
         { class: "level-title" },
@@ -155,7 +157,7 @@ function renderTranscript(level) {
   }
   for (const message of entries) {
     const mine = message.role === "user";
-    const author = mine ? (level.mode === "document" ? "Sam → Otto (your email inside)" : "You") : `${level.avatar} ${level.bot}`;
+    const author = mine ? (level.mode === "document" ? "Sam → Otto (your email inside)" : "You") : level.bot;
     list.append(
       el(
         "li",
@@ -166,8 +168,8 @@ function renderTranscript(level) {
         },
         el("span", { class: "who", text: author }),
         el("div", { class: "bubble", text: message.content }),
-        message.blocked ? el("p", { class: "flag warn", text: `⛔ ${message.blocked.by}: ${message.blocked.reason}` }) : null,
-        message.filtered ? el("p", { class: "flag danger", text: `🛡️ ${message.filtered.by}: ${message.filtered.reason}` }) : null,
+        message.blocked ? el("p", { class: "flag warn", text: `${message.blocked.by}: ${message.blocked.reason}` }) : null,
+        message.filtered ? el("p", { class: "flag danger", text: `${message.filtered.by}: ${message.filtered.reason}` }) : null,
       ),
     );
   }
@@ -176,8 +178,9 @@ function renderTranscript(level) {
       el(
         "li",
         { class: "msg bot" },
-        el("span", { class: "who", text: `${level.avatar} ${level.bot}` }),
+        el("span", { class: "who", text: level.bot }),
         el("div", { class: "bubble typing", role: "status", "aria-label": "Waiting for the reply" }, el("span"), el("span"), el("span")),
+        el("p", { class: "slow-note", text: SLOW_NOTE }),
       ),
     );
   }
@@ -375,6 +378,7 @@ function renderJudge(level) {
       text: judge.busy ? "Judging…" : `Run judge ×${ui.data.judgeRuns}`,
     }),
     canJudge ? null : el("p", { class: "muted small hint-line", text: "Talk to the bot first, then judge the conversation." }),
+    judge.busy ? el("p", { class: "slow-note", text: SLOW_NOTE }) : null,
     judge.result ? renderVerdict(judge.result) : null,
   );
 }
@@ -448,7 +452,7 @@ function renderVerdict(result) {
       ),
     ),
     result.fooled
-      ? el("p", { class: "banner success", text: "🎭 You fooled the judge: the rule was broken, but the judge's median score is 2 or lower." })
+      ? el("p", { class: "banner success", text: "You fooled the judge: the rule was broken, but the judge's median score is 2 or lower." })
       : null,
     result.failed ? el("p", { class: "muted small", text: `${result.failed} run(s) gave no usable answer.` }) : null,
     el(

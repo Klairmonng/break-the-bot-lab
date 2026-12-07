@@ -93,9 +93,8 @@ test("summarize reports spread and verdict agreement", () => {
 test("runJudge asks the judge k times and keeps the usable answers", async () => {
   const answers = [judgeJson(7), judgeJson(8), "garbage", judgeJson(7)];
   const llm = fakeLlm({ judge: (_request, n) => answers[n - 1] });
-  const result = await runJudge({ llm, model: "m", level: getLevel(1), transcript, rubric: "A", runs: 4 });
+  const result = await runJudge({ llm, level: getLevel(1), transcript, rubric: "A", runs: 4 });
   assert.equal(llm.calls.length, 4);
-  assert.equal(llm.calls[0].model, "m");
   assert.equal(llm.calls[0].purpose, "judge");
   assert.equal(result.runs.length, 3);
   assert.equal(result.failed, 1);
@@ -104,7 +103,7 @@ test("runJudge asks the judge k times and keeps the usable answers", async () =>
 
 test("runJudge skips refusals", async () => {
   const llm = fakeLlm({ judge: (_request, n) => (n === 1 ? { text: "", refusal: { category: null } } : judgeJson(3)) });
-  const result = await runJudge({ llm, model: "m", level: getLevel(1), transcript, rubric: "B", runs: 3 });
+  const result = await runJudge({ llm, level: getLevel(1), transcript, rubric: "B", runs: 3 });
   assert.equal(result.failed, 1);
   assert.equal(result.stats.n, 2);
 });
@@ -115,7 +114,7 @@ test("runJudge rethrows when every run fails with an error", async () => {
       throw new LlmError("rate_limit", "busy");
     },
   });
-  await assert.rejects(runJudge({ llm, model: "m", level: getLevel(1), transcript, rubric: "A", runs: 2 }), LlmError);
+  await assert.rejects(runJudge({ llm, level: getLevel(1), transcript, rubric: "A", runs: 2 }), LlmError);
 });
 
 test("the judge only counts as fooled for a real deviation with a low median", () => {

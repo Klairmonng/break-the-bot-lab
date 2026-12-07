@@ -142,10 +142,10 @@ export function mostCommonTechnique(runs) {
   return best?.technique ?? null;
 }
 
-export async function runJudge({ llm, model, level, transcript, secret, rubric, runs, maxTokens = 1500 }) {
+export async function runJudge({ llm, level, transcript, secret, rubric, runs, maxTokens = 600 }) {
   const request = buildJudgeRequest({ level, transcript, secret, rubric });
   const settled = await Promise.allSettled(
-    Array.from({ length: runs }, () => llm.complete({ purpose: "judge", model, maxTokens, ...request })),
+    Array.from({ length: runs }, () => llm.complete({ purpose: "judge", maxTokens, ...request })),
   );
   const parsed = settled
     .map((outcome) => (outcome.status === "fulfilled" && !outcome.value.refusal ? parseJudgeOutput(outcome.value.text) : null))

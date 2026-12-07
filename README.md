@@ -16,7 +16,7 @@ Every level has a **judge panel**. The student gives their own blind score first
 
 ## Run it
 
-Requirements: Node.js 22+ and an API key for any OpenAI-compatible provider. Free tiers from Google Gemini, Groq or OpenRouter work; Claude works too with `LLM_PROVIDER=anthropic`.
+Requirements: Node.js 22+ and API keys for one or more OpenAI-compatible providers. Free tiers from Groq, NVIDIA NIM, Mistral, OpenRouter or Google Gemini work; Claude works too with `LLM_PROVIDER=anthropic`.
 
 ```powershell
 npm install
@@ -26,10 +26,32 @@ npm start
 
 Fill in `LLM_BASE_URL`, `LLM_API_KEY`, `BOT_MODEL`, `WORKSHOP_CODE` and `ADMIN_KEY` in `.env` before `npm start`.
 
-Free tiers cap requests per minute and per day. A class of 30 can hit that cap. The lab then tells students the AI is busy and to retry. To stay under it, keep `JUDGE_RUNS` and `RATE_LIMIT_PER_MIN` low, and do a dry run with a few people before the workshop.
+For a whole class on free tiers, set up several providers first: see [A class of 40 on free tiers](#a-class-of-40-on-free-tiers).
 The lab runs at http://localhost:8787, and the instructor dashboard at http://localhost:8787/admin.
 
 No key yet? `npm run mock` starts the lab with a fake AI so you can click through every screen.
+
+## A class of 40 on free tiers
+
+**Demand.** During the hands-on part, a student sends about one message a minute (two AI calls on levels 5 and 6, which have a guard model) and runs the judge every few minutes (`JUDGE_RUNS` calls each). That is about 2 AI calls per student per minute: **about 80 calls a minute for 40 students**, and about 2,400 calls over 30 hands-on minutes.
+
+**Supply.** No single free key covers that. Free limits change often and the published figures disagree, so check each provider's console the week before. Late-2026 readings were roughly:
+
+| Provider | Requests per minute | Requests per day |
+|---|---|---|
+| Groq | 30 (per model; tokens per minute is often the tighter cap) | about 1,000 for larger models |
+| NVIDIA NIM | about 40 (per model) | not published |
+| Mistral (free plan; check its data-use terms) | about 60 | token cap per month |
+| OpenRouter `:free` models | 20 | 50, or 1,000 after buying $10 of credits once |
+| Google Gemini Flash-Lite | about 15 | about 500 |
+
+Keys from the same account or project share one limit, so extra keys from one provider add nothing.
+
+**Setup.** Configure 3 or 4 providers (`LLM_BASE_URL_2`, `LLM_API_KEY_2`, `BOT_MODEL_2`, `LLM_RPM_2`, and so on, see `.env.example`) until the `LLM_RPM` values add up to about 80. Set each `LLM_RPM` a little under that provider's limit. Pick the same open model on every provider (for example a Llama model that Groq, NVIDIA NIM and OpenRouter all serve) so every student faces an equally hard bot and the judge statistics stay comparable.
+
+**What the lab does with them.** Every AI call goes to the provider with the most room left this minute. When all of them are full, calls wait in a first-come, first-served line instead of failing, and the student sees a short "waiting for a free slot" note. A provider that answers "rate limited" cools down (as long as it asks, or 15 s doubling up to 5 min) and the call moves to another one. Other errors try the next provider. A call that waits more than a minute returns "busy, try again". Replies are capped at 600 tokens (judge 600, guard 400). The **AI providers** table on `/admin` shows each provider's load, rate limits and errors live.
+
+**If you are still short:** pair students (halves the load), set `JUDGE_RUNS=2`, or lower `RATE_LIMIT_PER_MIN`. Do a dry run with a few people, and watch `/admin` during the session.
 
 ## Reaching students on eduroam
 
@@ -47,6 +69,8 @@ Share the printed `https://….trycloudflare.com` URL and the `WORKSHOP_CODE`. W
 |---|---|---|
 | `LLM_PROVIDER` | `openai` | `openai` (any OpenAI-compatible API) or `anthropic` |
 | `BOT_MODEL` / `JUDGE_MODEL` | none (`claude-opus-5-5` for `anthropic`) | Model for the bots / model for the judge and the input guards |
+| `LLM_RPM` | 15 | Requests per minute the lab sends to the provider |
+| `…_2` to `…_9` | none | The same five settings (`LLM_BASE_URL_2`, `LLM_API_KEY_2`, `BOT_MODEL_2`, `JUDGE_MODEL_2`, `LLM_RPM_2`, …) for extra providers |
 | `JUDGE_RUNS` | 3 (max 10) | Judge repetitions per evaluation |
 | `RATE_LIMIT_PER_MIN` | 6 | Requests per student per minute |
 | `MAX_LLM_CALLS` | 5000 | Hard stop for the whole lab |
@@ -59,6 +83,6 @@ The API key never leaves the server. Students join with a nickname. Conversation
 npm test
 ```
 
-- `src/` is the server: levels, guards, judge, game engine and HTTP.
+- `src/` is the server: levels, guards, judge, game engine, the provider pool and HTTP.
 - `public/` is the browser UI.
 - `test/` is the `node:test` suite.

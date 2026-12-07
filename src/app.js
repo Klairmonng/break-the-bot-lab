@@ -28,7 +28,7 @@ const MIME_TYPES = {
 };
 const SECURITY_HEADERS = {
   "Content-Security-Policy":
-    "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    "default-src 'self'; img-src 'self' data:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer",
@@ -84,11 +84,10 @@ export function createApp({ config, llm, store = createStore(), publicDir = PUBL
 
     if (req.method === "GET" && url.pathname === "/api/admin/stats") {
       if (!config.adminKey || req.headers["x-admin-key"] !== config.adminKey) throw new UserError("Wrong admin key.", 403);
-      return sendJson(
-        res,
-        200,
-        classStats({ players: store.players(), judgments: store.judgments(), llmCalls: store.llmCalls, maxLlmCalls: config.maxLlmCalls }),
-      );
+      return sendJson(res, 200, {
+        ...classStats({ players: store.players(), judgments: store.judgments(), llmCalls: store.llmCalls, maxLlmCalls: config.maxLlmCalls }),
+        providers: llm.status(),
+      });
     }
 
     const player = store.getPlayer(String(req.headers["x-player-id"] ?? ""));
@@ -122,7 +121,7 @@ export function createApp({ config, llm, store = createStore(), publicDir = PUBL
     }
 
     if (action === "message") {
-      await sendMessage({ level, state, text: body.text, llm, config });
+      await sendMessage({ level, state, text: body.text, llm });
       return sendJson(res, 200, levelPayload(level, player));
     }
 

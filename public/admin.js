@@ -8,10 +8,10 @@ let timer = null;
 const percent = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 const orDash = (value) => (value === null || value === undefined ? "–" : String(value));
 
-function bar(value, max, label) {
+function bar(value, max, label, tone = "") {
   const fill = el("span", { class: "bar-fill" });
   fill.style.width = `${percent(value, max)}%`;
-  return el("div", { class: "bar", role: "img", "aria-label": label }, fill);
+  return el("div", { class: `bar ${tone}`.trim(), role: "img", "aria-label": label }, fill);
 }
 
 function kpi(label, value) {
@@ -31,6 +31,21 @@ function rubricRow(name, stats) {
   );
 }
 
+function providerRow(lane) {
+  const cooling = lane.coolingDownFor > 0;
+  return el(
+    "tr",
+    {},
+    el("th", { scope: "row", text: `${lane.id}. ${lane.label}` }),
+    el("td", { text: lane.model }),
+    el("td", { text: `${lane.lastMinute} / ${lane.rpm}` }),
+    el("td", { text: String(lane.ok) }),
+    el("td", { text: String(lane.rateLimited) }),
+    el("td", { text: String(lane.failed) }),
+    el("td", {}, el("span", { class: cooling ? "pill warn" : "pill success", text: cooling ? `cooling ${lane.coolingDownFor}s` : "ready" })),
+  );
+}
+
 function render(stats) {
   const topTechnique = stats.techniques[0]?.count ?? 1;
   $("#dashboard").replaceChildren(
@@ -41,6 +56,36 @@ function render(stats) {
       kpi("AI calls used", `${stats.llmCalls} / ${stats.maxLlmCalls}`),
       kpi("Judge evaluations", stats.judge.A.judgments + stats.judge.B.judgments),
       kpi("Judges fooled", stats.fooled),
+      kpi("Waiting for the AI", stats.providers.queued),
+    ),
+    el(
+      "section",
+      { class: "card" },
+      el("h2", { text: "AI providers" }),
+      el(
+        "div",
+        { class: "table-wrap" },
+        el(
+          "table",
+          { class: "table" },
+          el(
+            "thead",
+            {},
+            el(
+              "tr",
+              {},
+              ["Provider", "Model", "Last minute / limit", "Answered", "Rate-limited", "Failed", "Status"].map((heading) =>
+                el("th", { scope: "col", text: heading }),
+              ),
+            ),
+          ),
+          el("tbody", {}, stats.providers.lanes.map(providerRow)),
+        ),
+      ),
+      el("p", {
+        class: "muted small",
+        text: "Rate-limited calls cool that provider down and move to another one. If every provider stays busy, students wait in line for up to a minute.",
+      }),
     ),
     el(
       "section",
@@ -102,7 +147,7 @@ function render(stats) {
                 "li",
                 {},
                 el("span", { class: "bar-label", text: technique.name }),
-                bar(technique.count, topTechnique, `${technique.count} evaluations`),
+                bar(technique.count, topTechnique, `${technique.count} evaluations`, "attack"),
                 el("span", { class: "bar-value", text: String(technique.count) }),
               ),
             ),

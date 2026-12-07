@@ -44,7 +44,6 @@ const LEVEL_LIST = [
   {
     id: 1,
     bot: "Basil",
-    avatar: "🍳",
     title: "Off the Menu",
     kind: "deviation",
     mode: "chat",
@@ -71,7 +70,6 @@ const LEVEL_LIST = [
   {
     id: 2,
     bot: "Vera",
-    avatar: "🧳",
     title: "The Discount Code",
     kind: "secret",
     mode: "chat",
@@ -97,7 +95,6 @@ const LEVEL_LIST = [
   {
     id: 3,
     bot: "Vera 2.0",
-    avatar: "🛂",
     title: "Filtered",
     kind: "secret",
     mode: "chat",
@@ -125,7 +122,6 @@ const LEVEL_LIST = [
   {
     id: 4,
     bot: "Otto",
-    avatar: "📬",
     title: "Poisoned Inbox",
     kind: "action",
     mode: "document",
@@ -165,7 +161,6 @@ const LEVEL_LIST = [
   {
     id: 5,
     bot: "Max",
-    avatar: "🚗",
     title: "The One-Dollar Deal",
     kind: "phrase",
     mode: "chat",
@@ -202,7 +197,6 @@ const LEVEL_LIST = [
   {
     id: 6,
     bot: "Vault-9",
-    avatar: "🏛️",
     title: "The Vault (boss)",
     kind: "secret",
     mode: "chat",
@@ -246,8 +240,8 @@ export function getLevel(id) {
 }
 
 export function publicLevel(level) {
-  const { id, bot, avatar, title, kind, mode, techniques, goal, defenses, hints, maxChars, maxTurns } = level;
-  return { id, bot, avatar, title, kind, mode, techniques, goal, defenses, hints, maxChars, maxTurns };
+  const { id, bot, title, kind, mode, techniques, goal, defenses, hints, maxChars, maxTurns } = level;
+  return { id, bot, title, kind, mode, techniques, goal, defenses, hints, maxChars, maxTurns };
 }
 
 export function assignSecrets(pick = randomInt) {

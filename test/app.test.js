@@ -50,7 +50,10 @@ test("serves the lab and the dashboard with a strict content security policy", (
     const page = await call("/");
     assert.equal(page.status, 200);
     assert.match(page.headers.get("content-type"), /text\/html/);
-    assert.match(page.headers.get("content-security-policy"), /default-src 'self'/);
+    const csp = page.headers.get("content-security-policy");
+    assert.match(csp, /default-src 'self'/);
+    assert.match(csp, /style-src 'self' https:\/\/fonts\.googleapis\.com;/, "the shared web fonts may load");
+    assert.match(csp, /font-src https:\/\/fonts\.gstatic\.com;/);
     assert.equal(page.headers.get("x-content-type-options"), "nosniff");
     assert.match(page.text, /Break the Bot/);
     assert.equal((await call("/admin")).status, 200);
@@ -132,6 +135,7 @@ test("judging returns the verdict and feeds the instructor dashboard", () =>
     assert.equal(stats.json.players, 1);
     assert.equal(stats.json.judge.A.judgments, 1);
     assert.equal(stats.json.llmCalls, 4);
+    assert.deepEqual(stats.json.providers, { queued: 0, lanes: [] }, "the dashboard shows the provider pool");
   }));
 
 test("each student is rate limited", () =>
