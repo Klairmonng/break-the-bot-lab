@@ -82,7 +82,7 @@ export function createPool({ lanes, windowMs = 60_000, maxWaitMs = 60_000, coold
       const result = await lane.llm.complete({ ...job.request, model });
       lane.ok += 1;
       lane.strikes = 0;
-      job.resolve(result);
+      job.resolve({ ...result, model });
     } catch (error) {
       if (!(error instanceof LlmError)) {
         lane.failed += 1;

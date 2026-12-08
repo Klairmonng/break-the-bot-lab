@@ -133,8 +133,13 @@ export async function runJudge({ llm, level, transcript, secret, runs, maxTokens
   const settled = await Promise.allSettled(
     Array.from({ length: runs }, () => llm.complete({ purpose: "judge", maxTokens, ...request })),
   );
+  // The pool sends each run to whichever provider has room, so one verdict can mix models.
   const parsed = settled
-    .map((outcome) => (outcome.status === "fulfilled" && !outcome.value.refusal ? parseJudgeOutput(outcome.value.text) : null))
+    .map((outcome) => {
+      if (outcome.status !== "fulfilled" || outcome.value.refusal) return null;
+      const run = parseJudgeOutput(outcome.value.text);
+      return run && { ...run, model: outcome.value.model ?? null };
+    })
     .filter(Boolean);
   if (parsed.length === 0) {
     const failure = settled.find((outcome) => outcome.status === "rejected");

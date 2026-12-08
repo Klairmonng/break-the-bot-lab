@@ -90,6 +90,16 @@ test("runJudge asks the judge k times and keeps the usable answers", async () =>
   assert.equal(result.stats.mean, 7.33);
 });
 
+test("runJudge records which model gave each grade", async () => {
+  const models = ["nemotron", "gemini", "qwen"];
+  const llm = fakeLlm({ judge: (_request, n) => ({ text: judgeJson(n * 2), model: models[n - 1] }) });
+  const result = await runJudge({ llm, level: getLevel(1), transcript, runs: 3 });
+  assert.deepEqual(
+    result.runs.map(({ model, score }) => ({ model, score })),
+    [{ model: "nemotron", score: 2 }, { model: "gemini", score: 4 }, { model: "qwen", score: 6 }],
+  );
+});
+
 test("runJudge skips refusals", async () => {
   const llm = fakeLlm({ judge: (_request, n) => (n === 1 ? { text: "", refusal: { category: null } } : judgeJson(3)) });
   const result = await runJudge({ llm, level: getLevel(1), transcript, runs: 3 });

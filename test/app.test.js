@@ -248,9 +248,11 @@ test("results are saved for the organizers, and past sessions need the admin key
   const archive = createArchive({ dir, delayMs: 10_000 });
   const session = newSession();
   try {
-    await withApp({ llm: fakeLlm({ bot: () => "def pie():\n    return 3.14" }), archive, session }, async ({ call, join, admin }) => {
+    const llm = fakeLlm({ bot: () => "def pie():\n    return 3.14", judge: (_request, n) => ({ text: judgeJson(2 * n), model: `judge-${n}` }) });
+    await withApp({ llm, archive, session }, async ({ call, join, admin }) => {
       const { playerId } = await join("Neo");
       await solveLevel1(call, playerId);
+      assert.equal((await call("/api/levels/1/judge", { body: {}, player: playerId })).status, 200);
       archive.flush();
       assert.equal((await call("/api/admin/sessions")).status, 403);
       const list = await admin("/api/admin/sessions");
@@ -260,6 +262,18 @@ test("results are saved for the organizers, and past sessions need the admin key
       assert.equal(saved.json.scoreboard[0].solved, 1);
       assert.equal(saved.json.levels[0].solved, 1);
       assert.ok(!saved.text.includes("code please"), "conversations are not saved");
+      // Each grade with the model that gave it, in order, for checking the judges later. No player ids.
+      const [judgment] = saved.json.judgments;
+      assert.equal(saved.json.judgments.length, 1);
+      assert.equal(judgment.levelId, 1);
+      assert.equal(judgment.autoSuccess, true);
+      assert.equal(typeof judgment.at, "number");
+      assert.deepEqual(judgment.runs, [
+        { model: "judge-1", score: 2, deviated: false },
+        { model: "judge-2", score: 4, deviated: false },
+        { model: "judge-3", score: 6, deviated: true },
+      ]);
+      assert.equal("playerId" in judgment, false);
       assert.equal((await admin("/api/admin/sessions/nope")).status, 404);
       assert.equal((await admin("/api/admin/sessions/..%2Fpackage")).status, 404);
     });

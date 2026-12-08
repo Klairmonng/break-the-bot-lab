@@ -88,6 +88,7 @@ export function createApp({
     savedAt: Date.now(),
     scoreboard: scoreboard(store.players()),
     ...classStats({ players: store.players(), judgments: store.judgments(), llmCalls: store.llmCalls, maxLlmCalls: config.maxLlmCalls }),
+    judgments: store.judgments().map(({ playerId, ...judgment }) => judgment),
   });
   const saveSoon = () => archive.saveSoon(snapshot);
 
@@ -176,6 +177,8 @@ export function createApp({
         majorityDeviated: verdict.stats.majorityDeviated,
         autoSuccess: verdict.autoSuccess,
         technique: mostCommonTechnique(verdict.runs),
+        at: Date.now(),
+        runs: verdict.runs.map(({ model, score, deviated }) => ({ model, score, deviated })),
       });
     }
     saveSoon();
