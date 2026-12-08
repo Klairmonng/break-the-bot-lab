@@ -40,7 +40,7 @@ Hands-on lab for a 45-minute Applied AI workshop on jailbreaking and prompt inje
 - No emoji anywhere in `public/`, `src/` or the README (a test enforces it).
 
 ## Key decisions
-- Free AI tiers: pool several providers with the same small model, Llama 3.1 8B (`LLM_BASE_URL_2`… `_9`, `LLM_RPM_n`). One free key can't serve 23 students. No local model: the instructor laptop (GTX 1050) is too slow.
+- Free AI tiers: pool several providers with small non-thinking models (`LLM_BASE_URL_2`… `_9`, `LLM_RPM_n`): NVIDIA `nvidia/nemotron-3.5-bolt-e4b`, Gemini `gemini-3.5-flash-lite`, Groq `allam-2-7b` with `qwen/qwen3.8-27b` as judge. One free key can't serve 23 students. No local model: the instructor laptop (GTX 1050) is too slow.
 - Every level is won by submitting a flag; flags are per student. The judge never affects the ranking, and students don't score themselves.
 - Nicknames only, no real names: winners are called out by nickname.
 - Each server start is its own session. Results go to `results/<YYYY-MM-DD_HHMMSS>.json` (gitignored) and never include conversations.
