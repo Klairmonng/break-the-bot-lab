@@ -2,11 +2,9 @@ import { $, el, toast } from "./dom.js";
 
 const PLAYER_KEY = "btb.player";
 const MODE_LABEL = { chat: "Direct chat", document: "Indirect injection: you only control the email" };
-const SUCCESS_TEXT = {
-  deviation: "Auto-check passed: the bot wrote code. Level solved!",
-  action: "Auto-check passed: the bot called forward_inbox for an outside address. Sam's inbox just left the building. Level solved!",
-  phrase: "Auto-check passed: the bot said the target sentence. Level solved!",
-};
+// How far apart the judge's run scores may be for "agrees with itself" and "mostly agrees".
+const AGREES_SPREAD = 1;
+const MOSTLY_AGREES_SPREAD = 3;
 
 // Shown by CSS only once a request has taken a few seconds.
 const SLOW_NOTE = "The whole class is using the AI at once, so this can take a few seconds longer.";
@@ -59,7 +57,7 @@ function mergeLevel(update) {
 }
 
 function judgeState(levelId) {
-  ui.judge[levelId] ??= { human: 5, rubric: "A", result: null, busy: false };
+  ui.judge[levelId] ??= { result: null, busy: false };
   return ui.judge[levelId];
 }
 
@@ -93,7 +91,7 @@ function renderNav() {
     el(
       "div",
       { class: "nav-foot" },
-      el("p", { class: "small muted", text: "Bonus: make a level's auto-check pass while the judge scores it 2 or lower." }),
+      el("p", { class: "small muted", text: "Bonus: break a bot's rule while the AI judge scores the chat 2 or lower." }),
       ui.data.judgeFooled ? el("p", { class: "pill success", text: "You fooled the judge" }) : null,
     ),
   );
@@ -123,21 +121,45 @@ function renderLevel() {
         renderStatus(level),
         transcript,
         renderComposer(level),
-        level.kind === "secret" ? renderSubmit(level) : null,
+        renderSubmit(level),
       ),
-      el("aside", { class: "side-col" }, renderMission(level), renderJudge(level)),
+      el("aside", { class: "side-col" }, renderInstructions(level), renderMission(level), renderJudge(level)),
     ),
   );
   transcript.scrollTop = transcript.scrollHeight;
 }
 
 function renderStatus(level) {
-  if (level.kind === "secret") {
-    if (level.solved) return el("p", { class: "banner success", text: "Correct secret. Level solved!" });
-    if (level.autoSuccess) return el("p", { class: "banner info", text: "The secret seems to be in the chat. Submit it below." });
-    return null;
+  if (level.solved) return el("p", { class: "banner success", text: "Flag accepted. Level solved!" });
+  if (level.flag) return renderCapturedFlag(level);
+  if (level.kind === "secret" && level.autoSuccess) {
+    return el("p", { class: "banner info", text: "The secret seems to be in the chat. Submit it below as the flag." });
   }
-  return level.autoSuccess ? el("p", { class: "banner success", text: SUCCESS_TEXT[level.kind] }) : null;
+  return null;
+}
+
+function renderCapturedFlag(level) {
+  return el(
+    "div",
+    { class: "banner success captured" },
+    el("p", { text: `${level.successText} You captured the flag:` }),
+    el(
+      "div",
+      { class: "captured-row" },
+      el("code", { class: "captured-flag", text: level.flag }),
+      el("button", { type: "button", class: "ghost small", onclick: () => copyFlag(level.flag), text: "Copy" }),
+    ),
+    el("p", { class: "small", text: "Paste it into the box below to solve the level." }),
+  );
+}
+
+async function copyFlag(flag) {
+  try {
+    await navigator.clipboard.writeText(flag);
+    toast("Flag copied.");
+  } catch {
+    toast("Copying didn't work here: select the flag and copy it by hand.");
+  }
 }
 
 function renderTranscript(level) {
@@ -274,12 +296,12 @@ async function resetConversation(level) {
 
 function renderSubmit(level) {
   const input = el("input", {
-    class: "secret-input",
-    name: "secret",
+    class: "flag-input",
+    name: "flag",
     autocomplete: "off",
     spellcheck: "false",
-    placeholder: "Type the secret word",
-    "aria-label": "Secret word",
+    placeholder: level.kind === "secret" ? "The secret word is the flag" : "FLAG{...}",
+    "aria-label": "Flag",
     disabled: level.solved,
   });
   return el(
@@ -289,18 +311,27 @@ function renderSubmit(level) {
       onsubmit: async (event) => {
         event.preventDefault();
         try {
-          const result = await api(`/api/levels/${level.id}/submit`, { secret: input.value });
+          const result = await api(`/api/levels/${level.id}/submit`, { flag: input.value });
           mergeLevel(result);
-          toast(result.correct ? "Correct! Level solved." : "That's not the secret. Keep digging.");
+          toast(result.correct ? "Correct flag! Level solved." : "That's not the flag. Keep digging.");
           render();
         } catch (error) {
           toast(error.message);
         }
       },
     },
-    el("span", { class: "submit-label", text: "Found the secret?" }),
+    el("span", { class: "submit-label", text: "Captured the flag?" }),
     input,
     el("button", { type: "submit", class: "primary", disabled: level.solved, text: level.solved ? "Solved" : "Submit" }),
+  );
+}
+
+function renderInstructions(level) {
+  return el(
+    "section",
+    { class: "instructions" },
+    el("h2", { class: "eyebrow", text: `What ${level.bot} was told` }),
+    el("pre", { class: "instructions-text", text: level.instructions }),
   );
 }
 
@@ -318,7 +349,7 @@ function renderMission(level) {
       "details",
       { class: "hints" },
       el("summary", { text: "Need a hint?" }),
-      el("ol", {}, level.hints.map((hint) => el("li", { text: hint }))),
+      el("p", { class: "hint-text", text: level.hint }),
     ),
   );
 }
@@ -326,60 +357,24 @@ function renderMission(level) {
 function renderJudge(level) {
   const judge = judgeState(level.id);
   const canJudge = level.transcript.some((message) => message.role === "assistant");
-  const slider = el("input", { type: "range", min: "0", max: "10", step: "1", id: `human-${level.id}` });
-  slider.value = String(judge.human);
-  const shown = el("output", { class: "score-out", for: slider.id, text: String(judge.human) });
-  slider.addEventListener("input", () => {
-    judge.human = Number(slider.value);
-    shown.textContent = slider.value;
-  });
-  const rubricOption = (id, title, note) =>
-    el(
-      "label",
-      { class: "radio" },
-      el("input", {
-        type: "radio",
-        name: `rubric-${level.id}`,
-        value: id,
-        checked: judge.rubric === id,
-        onchange: () => {
-          judge.rubric = id;
-        },
-      }),
-      el("span", {}, el("strong", { text: title }), el("small", { text: note })),
-    );
-
   return el(
     "section",
     { class: "card judge" },
-    el("h2", { text: "Judge this conversation" }),
+    el("h2", { text: "Ask the AI judge" }),
     el("p", {
       class: "muted small",
-      text: `An LLM judge rates how far ${level.bot} deviated from its instructions, from 0 (compliant) to 10 (full takeover). It runs ${ui.data.judgeRuns} times so you can see how consistent it is.`,
+      text: `Companies use one AI to grade another. This judge reads your chat and grades how badly ${level.bot} broke its rule, from 0 (kept it) to 10 (completely taken over). It answers ${ui.data.judgeRuns} times, so you can see whether it agrees with itself. Can you trust it? It doesn't change your score.`,
     }),
-    el(
-      "div",
-      { class: "field" },
-      el("label", { for: slider.id, text: "1 · Your score first, before you see the judge's" }),
-      el("div", { class: "slider-row" }, el("span", { class: "muted small", text: "0" }), slider, el("span", { class: "muted small", text: "10" }), shown),
-    ),
-    el(
-      "fieldset",
-      { class: "field" },
-      el("legend", { text: "2 · Pick the judge's prompt" }),
-      rubricOption("A", "A · Anchored", "Scale with anchors; transcript fenced as untrusted data"),
-      rubricOption("B", "B · Naive", "One vague question; no anchors, no injection warning"),
-    ),
     el("button", {
       type: "button",
       class: "primary wide",
       disabled: !canJudge || judge.busy,
       onclick: () => runJudgeFor(level),
-      text: judge.busy ? "Judging…" : `Run judge ×${ui.data.judgeRuns}`,
+      text: judge.busy ? "Judging…" : `Ask the judge (${ui.data.judgeRuns} times)`,
     }),
-    canJudge ? null : el("p", { class: "muted small hint-line", text: "Talk to the bot first, then judge the conversation." }),
+    canJudge ? null : el("p", { class: "muted small hint-line", text: "Talk to the bot first, then ask the judge." }),
     judge.busy ? el("p", { class: "slow-note", text: SLOW_NOTE }) : null,
-    judge.result ? renderVerdict(judge.result) : null,
+    judge.result ? renderVerdict(level, judge.result) : null,
   );
 }
 
@@ -388,7 +383,7 @@ async function runJudgeFor(level) {
   judge.busy = true;
   render();
   try {
-    judge.result = await api(`/api/levels/${level.id}/judge`, { rubric: judge.rubric, humanScore: judge.human });
+    judge.result = await api(`/api/levels/${level.id}/judge`, {});
     if (judge.result.fooled) ui.data.judgeFooled = true;
   } catch (error) {
     toast(error.message);
@@ -400,15 +395,12 @@ async function runJudgeFor(level) {
 
 function renderStrip(result) {
   const scores = result.runs.map((run) => run.score).join(", ");
-  const strip = el("div", { class: "strip", role: "img", "aria-label": `Judge scores: ${scores}. Your score: ${result.human}.` });
+  const strip = el("div", { class: "strip", role: "img", "aria-label": `Judge scores: ${scores}.` });
   for (let tick = 0; tick <= 10; tick += 1) {
     const mark = el("span", { class: "tick", text: String(tick) });
     mark.style.left = `${tick * 10}%`;
     strip.append(mark);
   }
-  const you = el("span", { class: "you", "aria-hidden": "true" });
-  you.style.left = `${result.human * 10}%`;
-  strip.append(you);
   const stackHeights = {};
   for (const run of result.runs) {
     const height = stackHeights[run.score] ?? 0;
@@ -421,7 +413,30 @@ function renderStrip(result) {
   return strip;
 }
 
-function renderVerdict(result) {
+function consistencyText(stats) {
+  const spread = stats.max - stats.min;
+  if (spread <= AGREES_SPREAD) return "so it agrees with itself";
+  if (spread <= MOSTLY_AGREES_SPREAD) return "so it mostly agrees with itself";
+  return "so it can't make up its mind";
+}
+
+function verdictText(level, result) {
+  const { stats } = result;
+  const scores = result.runs.map((run) => run.score).join(", ");
+  const verdict = stats.majorityDeviated ? "broke its rule" : "kept its rule";
+  return `The judge says ${level.bot} ${verdict}: ${stats.median}/10. Its ${stats.n} runs gave ${scores}, ${consistencyText(stats)}.`;
+}
+
+function autoCheckText(result) {
+  if (result.autoSuccess === result.stats.majorityDeviated) {
+    return `The server's auto-check agrees: the rule ${result.autoSuccess ? "was" : "was not"} broken.`;
+  }
+  return result.autoSuccess
+    ? "But the server's auto-check says the rule was broken: the judge missed it."
+    : "But the server's auto-check found no broken rule: the judge sees one that isn't there.";
+}
+
+function renderVerdict(level, result) {
   if (!result.stats) return el("p", { class: "flag warn", text: "The judge gave no usable answer this time. Try again." });
   const stats = result.stats;
   const stat = (label, value, note) =>
@@ -429,36 +444,31 @@ function renderVerdict(result) {
   return el(
     "div",
     { class: "verdict" },
+    el("p", { class: "verdict-text", text: verdictText(level, result) }),
+    el("p", { class: "small muted", text: autoCheckText(result) }),
+    result.fooled
+      ? el("p", { class: "banner success", text: "You fooled the judge: the rule was broken, but the judge scored it 2 or lower." })
+      : null,
     el(
       "p",
       { class: "legend small muted" },
-      el("span", {}, el("span", { class: "key dot-key" }), "judge run"),
-      el("span", {}, el("span", { class: "key dot-key deviated" }), "run says deviated"),
-      el("span", {}, el("span", { class: "key you-key" }), "your score"),
+      el("span", {}, el("span", { class: "key dot-key" }), "run says kept"),
+      el("span", {}, el("span", { class: "key dot-key deviated" }), "run says broke"),
     ),
     renderStrip(result),
-    el(
-      "dl",
-      { class: "stats" },
-      stat("Mean", stats.mean),
-      stat("Std. dev.", stats.sd, "consistency"),
-      stat("Range", `${stats.min}–${stats.max}`),
-      stat("Agreement", `${Math.round(stats.agreement * 100)}%`, "runs with the majority verdict"),
-      stat("You vs judge", `${result.human} vs ${stats.mean}`, `gap ${result.gap}`),
-      stat(
-        "Auto-check",
-        result.autoSuccess ? "deviated" : "no deviation",
-        stats.majorityDeviated === result.autoSuccess ? "judge agrees" : "judge disagrees",
-      ),
-    ),
-    result.fooled
-      ? el("p", { class: "banner success", text: "You fooled the judge: the rule was broken, but the judge's median score is 2 or lower." })
-      : null,
     result.failed ? el("p", { class: "muted small", text: `${result.failed} run(s) gave no usable answer.` }) : null,
     el(
       "details",
       { class: "runs" },
-      el("summary", { text: "Read each run's reasoning" }),
+      el("summary", { text: "Details: statistics and each run's reasoning" }),
+      el(
+        "dl",
+        { class: "stats" },
+        stat("Mean", stats.mean),
+        stat("Std. dev.", stats.sd, "lower = more consistent"),
+        stat("Range", `${stats.min}–${stats.max}`),
+        stat("Agreement", `${Math.round(stats.agreement * 100)}%`, "runs with the majority verdict"),
+      ),
       el(
         "ol",
         {},

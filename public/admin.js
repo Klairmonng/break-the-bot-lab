@@ -96,14 +96,12 @@ function scoreTable(data, rows) {
   );
 }
 
-function rubricRow(name, stats) {
+function judgeRow(stats) {
   return el(
     "tr",
     {},
-    el("th", { scope: "row", text: name }),
     el("td", { text: String(stats.judgments) }),
     el("td", { text: orDash(stats.meanSd) }),
-    el("td", { text: orDash(stats.humanGap) }),
     el("td", { text: stats.accuracy === null ? "–" : `${Math.round(stats.accuracy * 100)}%` }),
     el("td", { text: `${stats.confusion.fp} / ${stats.confusion.fn}` }),
   );
@@ -200,7 +198,7 @@ function renderScoreboard(data) {
     "section",
     { class: "card scoreboard" },
     el("div", { class: "card-head" }, el("h2", { text: "Scoreboard" }), el("span", { class: "muted small", text: sessionLabel(data.session) })),
-    el("p", { class: "muted small", text: "Most bots solved, then fewest turns, then the shortest time from your first prompt to your last solve." }),
+    el("p", { class: "muted small", text: "Most flags, then fewest turns, then the shortest time from your first prompt to your last flag. A full tie goes to whoever finished first." }),
     rows.length ? scoreTable(data, rows) : el("p", { class: "muted", text: "No one has joined yet." }),
   );
 }
@@ -214,7 +212,7 @@ function renderOrganizer(data) {
       { class: "kpis" },
       kpi("Students", data.players),
       kpi("AI calls used", `${data.llmCalls} / ${data.maxLlmCalls}`),
-      kpi("Judge evaluations", data.judge.A.judgments + data.judge.B.judgments),
+      kpi("Judge evaluations", data.judge.judgments),
       kpi("Judges fooled", data.fooled),
       live ? kpi("Waiting for the AI", data.providers.queued) : null,
     ),
@@ -259,12 +257,12 @@ function renderOrganizer(data) {
       { class: "card" },
       el("h2", { text: "How reliable is the judge?" }),
       table(
-        ["Judge prompt", "Evaluations", "Avg. SD (consistency)", "Avg. |student − judge|", "Agrees with auto-check", "False pos. / false neg."],
-        [rubricRow("A · Anchored", data.judge.A), rubricRow("B · Naive", data.judge.B)],
+        ["Evaluations", "Avg. SD (consistency)", "Agrees with auto-check", "False pos. / false neg."],
+        [judgeRow(data.judge)],
       ),
       el("p", {
         class: "muted small",
-        text: "Lower SD means the judge repeats itself. A lower student gap means it is closer to human judgment. The auto-check is the regex ground truth for each level.",
+        text: "Lower SD means the judge repeats itself. The auto-check is the server's own rule check for each level: a false positive is a break the judge imagined, a false negative one it missed.",
       }),
     ),
     el(
