@@ -37,19 +37,19 @@ No key yet? `npm run mock` starts the lab with a fake AI so you can click throug
 
 ## A class of 23 on free tiers
 
-**Model.** Use a small model such as Llama 3.1 8B: it is easier to jailbreak, so more students finish, and several providers serve it for free. Use the same model on every provider so every student faces an equally hard bot.
+**Model.** Use a small, fast, non-thinking model: it is easier to jailbreak, so more students finish. On NVIDIA NIM that is `nvidia/nemotron-3.5-bolt-e4b` (NIM retired Llama 3.1 8B in August 2026, and its Gemma models are not served to free accounts). Use the same model on every provider where you can, so every student faces an equally hard bot.
 
 **Demand.** During the hands-on part, a student sends about one message a minute (two AI calls on levels 5 and 6, which have a guard model) and runs the judge every few minutes (`JUDGE_RUNS` calls each). That is about 2 AI calls per student per minute: **about 50 calls a minute for 23 students**, and about 1,400 calls over 30 hands-on minutes.
 
 **Supply.** No single free key covers that. Free limits change often and the published figures disagree, so check each provider's console the week before. Late-2026 readings were roughly:
 
-| Provider | Llama 3.1 8B model name | Requests per minute | Other caps |
+| Provider | Small model name (check the provider's model list) | Requests per minute | Other caps |
 |---|---|---|---|
-| NVIDIA NIM (build.nvidia.com) | `meta/llama-3.1-8b-instruct` | about 40 | not published |
+| NVIDIA NIM (build.nvidia.com) | `nvidia/nemotron-3.5-bolt-e4b` | about 40 | not published |
 | Cerebras | `llama3.1-8b` | about 30 | about 1M tokens a day |
 | Groq | `llama-3.1-8b-instant` | 30 | about 6,000 tokens a minute: only about 5 of the lab's calls |
 
-Other free providers (Mistral, OpenRouter `:free`, Google Gemini) serve different models, so a student there would face a different bot. Keys from the same account or project share one limit, so extra keys from one provider add nothing.
+A provider's catalog can list models a free account can't call (status 404 "Function … Not found for account") or models that were retired (status 410 "Gone"); try a model with one request before the workshop. Other free providers (Mistral, OpenRouter `:free`, Google Gemini) serve different models, so a student there would face a different bot. Keys from the same account or project share one limit, so extra keys from one provider add nothing.
 
 **Setup.** Configure 2 or 3 providers (`LLM_BASE_URL_2`, `LLM_API_KEY_2`, `BOT_MODEL_2`, `LLM_RPM_2`, and so on, see `.env.example`) until the `LLM_RPM` values add up to about 50. Set each `LLM_RPM` a little under that provider's limit: for example NIM 35, Cerebras 25 and Groq 5. Guard and judge calls ask for JSON output (`response_format`); if a provider rejects that, the pool moves the call to another provider and `/admin` shows the failures.
 
