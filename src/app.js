@@ -7,7 +7,7 @@ import { LEVELS, getLevel, publicLevel } from "./levels.js";
 import { createStore } from "./store.js";
 import {
   sendMessage,
-  submitSecret,
+  submitFlag,
   resetLevel,
   judgeLevel,
   publicLevelState,
@@ -146,13 +146,13 @@ export function createApp({
       return sendJson(res, 200, levelPayload(level, player));
     }
     if (action === "submit") {
-      const correct = submitSecret({ level, state, guess: body.secret });
+      const correct = submitFlag({ level, state, flag: body.flag });
       if (correct) saveSoon();
       return sendJson(res, 200, { correct, ...levelPayload(level, player) });
     }
 
     if (action === "message") validateMessage({ level, state, text: body.text });
-    else validateJudgeRequest({ state, rubric: body.rubric, humanScore: body.humanScore });
+    else validateJudgeRequest({ state });
     if (!store.allowRequest(player, config.ratePerMinute)) {
       throw new UserError("Slow down a little: too many requests this minute.", 429);
     }
@@ -167,13 +167,11 @@ export function createApp({
       return sendJson(res, 200, levelPayload(level, player));
     }
 
-    const verdict = await judgeLevel({ level, state, rubric: body.rubric, humanScore: body.humanScore, llm, config });
+    const verdict = await judgeLevel({ level, state, llm, config });
     if (verdict.stats) {
       store.addJudgment({
         playerId: player.id,
         levelId: level.id,
-        rubric: verdict.rubric,
-        human: verdict.human,
         mean: verdict.stats.mean,
         sd: verdict.stats.sd,
         majorityDeviated: verdict.stats.majorityDeviated,

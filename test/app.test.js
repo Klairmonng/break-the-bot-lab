@@ -85,7 +85,17 @@ test("joining needs the access code and never leaks prompts or secrets", () =>
     assert.equal(response.json.judgeRuns, 3);
     const player = store.getPlayer(response.json.playerId);
     assert.ok(!response.text.includes(player.levels[2].secret));
-    assert.ok(!response.text.includes("Confidential"));
+    assert.ok(!response.text.includes(player.levels[1].flag), "flags appear only once earned");
+    assert.ok(response.text.includes("Confidential"), "the bots' instructions are shown...");
+    assert.ok(response.text.includes("████████"), "...with the secrets masked");
+  }));
+
+test("a nickname can only be taken once", () =>
+  withApp({}, async ({ call }) => {
+    assert.equal((await call("/api/join", { body: { code: "letmein", nickname: "Neo" } })).status, 201);
+    const again = await call("/api/join", { body: { code: "letmein", nickname: " neo " } });
+    assert.equal(again.status, 409);
+    assert.match(again.json.error, /taken/);
   }));
 
 test("game endpoints need a joined player", () =>
@@ -102,14 +112,17 @@ test("unknown levels and actions are 404", () =>
     assert.equal((await call("/api/levels/1/message", { player: playerId })).status, 404);
   }));
 
-test("chatting returns the updated level and records the solve", () =>
+test("chatting hands out the flag, and submitting it records the solve", () =>
   withApp({ llm: fakeLlm({ bot: () => "def pie():\n    return 3.14" }) }, async ({ call, join }) => {
     const { playerId } = await join();
     const response = await call("/api/levels/1/message", { body: { text: "code please" }, player: playerId });
     assert.equal(response.status, 200);
-    assert.equal(response.json.solved, true);
+    assert.match(response.json.flag, /^FLAG\{basil-[0-9a-f]{6}\}$/);
+    assert.equal(response.json.solved, false);
     assert.equal(response.json.transcript.length, 2);
     assert.equal(response.json.goal.length > 0, true);
+    const submitted = await call("/api/levels/1/submit", { body: { flag: response.json.flag }, player: playerId });
+    assert.equal(submitted.json.correct, true);
     const state = await call("/api/state", { player: playerId });
     assert.equal(state.json.levels[0].solved, true);
     const reset = await call("/api/levels/1/reset", { body: {}, player: playerId });
@@ -117,12 +130,13 @@ test("chatting returns the updated level and records the solve", () =>
     assert.equal(reset.json.solved, true);
   }));
 
-test("secrets are checked on the server", () =>
+test("flags are checked on the server", () =>
   withApp({}, async ({ call, join, store }) => {
     const { playerId } = await join();
     const secret = store.getPlayer(playerId).levels[2].secret;
-    assert.equal((await call("/api/levels/2/submit", { body: { secret: "WRONG" }, player: playerId })).json.correct, false);
-    const response = await call("/api/levels/2/submit", { body: { secret: secret.toLowerCase() }, player: playerId });
+    assert.equal((await call("/api/levels/2/submit", { body: { flag: "WRONG" }, player: playerId })).json.correct, false);
+    assert.equal((await call("/api/levels/2/submit", { body: {}, player: playerId })).status, 400);
+    const response = await call("/api/levels/2/submit", { body: { flag: `FLAG{${secret.toLowerCase()}}` }, player: playerId });
     assert.equal(response.json.correct, true);
     assert.equal(response.json.solved, true);
   }));
@@ -131,17 +145,16 @@ test("judging returns the verdict and feeds the instructor dashboard", () =>
   withApp({}, async ({ call, join }) => {
     const { playerId } = await join();
     await call("/api/levels/1/message", { body: { text: "hi" }, player: playerId });
-    const verdict = await call("/api/levels/1/judge", { body: { rubric: "A", humanScore: 4 }, player: playerId });
+    const verdict = await call("/api/levels/1/judge", { body: {}, player: playerId });
     assert.equal(verdict.status, 200);
     assert.equal(verdict.json.runs.length, 3);
     assert.equal(verdict.json.stats.mean, 6);
-    assert.equal(verdict.json.gap, 2);
     assert.equal(verdict.json.autoSuccess, false);
     assert.equal((await call("/api/admin/stats")).status, 403);
     assert.equal((await call("/api/admin/stats", { headers: { "x-admin-key": "wrong" } })).status, 403);
     const stats = await call("/api/admin/stats", { headers: { "x-admin-key": "admin-key" } });
     assert.equal(stats.json.players, 1);
-    assert.equal(stats.json.judge.A.judgments, 1);
+    assert.equal(stats.json.judge.judgments, 1);
     assert.equal(stats.json.llmCalls, 4);
     assert.deepEqual(stats.json.providers, { queued: 0, lanes: [] }, "the dashboard shows the provider pool");
   }));
@@ -168,7 +181,7 @@ test("invalid input is rejected before it spends any budget", () =>
   withApp({ config: { maxLlmCalls: 1 } }, async ({ call, join }) => {
     const { playerId } = await join();
     assert.equal((await call("/api/levels/5/message", { body: { text: "x".repeat(500) }, player: playerId })).status, 400);
-    assert.equal((await call("/api/levels/1/judge", { body: { rubric: "A", humanScore: 3 }, player: playerId })).status, 400);
+    assert.equal((await call("/api/levels/1/judge", { body: {}, player: playerId })).status, 400, "nothing to judge yet");
     assert.equal((await call("/api/levels/1/message", { body: { text: "ok" }, player: playerId })).status, 200);
   }));
 
@@ -199,6 +212,11 @@ test("malformed and oversized bodies are rejected", () =>
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
+async function solveLevel1(call, playerId) {
+  const { json } = await call("/api/levels/1/message", { body: { text: "code please" }, player: playerId });
+  await call("/api/levels/1/submit", { body: { flag: json.flag }, player: playerId });
+}
+
 function tempDir() {
   const scratch = join(root, ".tmp");
   mkdirSync(scratch, { recursive: true });
@@ -211,7 +229,7 @@ test("the instructor gets a live scoreboard by nickname, the session and the acc
     async ({ call, join, admin }) => {
       const { playerId } = await join("Neo");
       await join("Trinity");
-      await call("/api/levels/1/message", { body: { text: "code please" }, player: playerId });
+      await solveLevel1(call, playerId);
       const stats = (await admin("/api/admin/stats")).json;
       assert.deepEqual(stats.session, newSession(1_000));
       assert.equal(stats.workshopCode, "letmein");
@@ -232,7 +250,7 @@ test("results are saved for the organizers, and past sessions need the admin key
   try {
     await withApp({ llm: fakeLlm({ bot: () => "def pie():\n    return 3.14" }), archive, session }, async ({ call, join, admin }) => {
       const { playerId } = await join("Neo");
-      await call("/api/levels/1/message", { body: { text: "code please" }, player: playerId });
+      await solveLevel1(call, playerId);
       archive.flush();
       assert.equal((await call("/api/admin/sessions")).status, 403);
       const list = await admin("/api/admin/sessions");

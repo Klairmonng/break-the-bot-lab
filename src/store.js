@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { LEVELS, assignSecrets } from "./levels.js";
+import { LEVELS, assignFlags, assignSecrets } from "./levels.js";
 import { UserError } from "./errors.js";
 
 export const MAX_PLAYERS = 500;
@@ -34,10 +34,21 @@ export function createStore({ now = Date.now } = {}) {
         throw new UserError("That nickname is taken. Pick another one.", 409);
       }
       const secrets = assignSecrets();
+      const flags = assignFlags();
       const levels = Object.fromEntries(
         LEVELS.map((level) => [
           level.id,
-          { transcript: [], attempts: 0, firstPromptAt: null, solvedAt: null, solvedTurns: null, secret: secrets[level.id] ?? null },
+          {
+            transcript: [],
+            attempts: 0,
+            firstPromptAt: null,
+            solvedAt: null,
+            solvedTurns: null,
+            solveOrder: null,
+            secret: secrets[level.id] ?? null,
+            flag: flags[level.id] ?? null,
+            flagEarned: false,
+          },
         ]),
       );
       const player = { id: randomUUID(), nickname, joinedAt: now(), levels, requestTimes: [], judgeFooled: false };
