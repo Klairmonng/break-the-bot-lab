@@ -16,6 +16,9 @@ export function cleanNickname(raw) {
   return name || null;
 }
 
+// Two nicknames that only differ in case, spacing or look-alike forms (full-width letters) are the same name.
+const nicknameKey = (nickname) => nickname.normalize("NFKC").toLowerCase();
+
 export function createStore({ now = Date.now } = {}) {
   const players = new Map();
   const judgments = [];
@@ -26,6 +29,10 @@ export function createStore({ now = Date.now } = {}) {
       const nickname = cleanNickname(rawNickname);
       if (!nickname) throw new UserError("Pick a nickname (1–24 characters).");
       if (players.size >= MAX_PLAYERS) throw new UserError("The lab is full.", 503);
+      const key = nicknameKey(nickname);
+      if ([...players.values()].some((player) => nicknameKey(player.nickname) === key)) {
+        throw new UserError("That nickname is taken. Pick another one.", 409);
+      }
       const secrets = assignSecrets();
       const levels = Object.fromEntries(
         LEVELS.map((level) => [

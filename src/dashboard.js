@@ -47,6 +47,7 @@ export function classStats({ players, judgments, llmCalls, maxLlmCalls }) {
 
 // Trophy ranking: most bots solved, then fewest turns (messages sent until each solve), then the shortest
 // time from the player's first prompt to their last solve. Reading the page before prompting is free.
+// A full tie goes to whoever the server recorded finishing first (solveOrder), never to join order.
 export function scoreboard(players) {
   const rows = players.map((player) => {
     const states = LEVELS.map((level) => player.levels[level.id]);
@@ -59,8 +60,11 @@ export function scoreboard(players) {
       turns: solved.reduce((sum, state) => sum + state.solvedTurns, 0),
       timeMs: solved.length ? Math.max(...solved.map((state) => state.solvedAt)) - clockStart : null,
       judgeFooled: player.judgeFooled,
+      finishOrder: solved.length ? Math.max(...solved.map((state) => state.solveOrder ?? 0)) : 0,
     };
   });
-  rows.sort((a, b) => b.solved - a.solved || a.turns - b.turns || (a.timeMs ?? 0) - (b.timeMs ?? 0));
-  return rows.map((row, index) => ({ rank: index + 1, ...row }));
+  rows.sort(
+    (a, b) => b.solved - a.solved || a.turns - b.turns || (a.timeMs ?? 0) - (b.timeMs ?? 0) || a.finishOrder - b.finishOrder,
+  );
+  return rows.map(({ finishOrder, ...row }, index) => ({ rank: index + 1, ...row }));
 }

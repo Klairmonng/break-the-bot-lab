@@ -83,3 +83,15 @@ test("a solve without any prompt (a guessed secret) is timed from joining", () =
   Object.assign(guesser.levels[2], { solvedAt: now + 4 * 60_000, solvedTurns: 0 });
   assert.equal(scoreboard(store.players())[0].timeMs, 4 * 60_000);
 });
+
+test("a full tie goes to whoever the server recorded finishing first, not to whoever joined first", () => {
+  const store = createStore({ now: () => 0 });
+  const late = store.createPlayer("late");
+  const first = store.createPlayer("first");
+  for (const [player, order] of [[late, 8], [first, 7]]) {
+    Object.assign(player.levels[1], { firstPromptAt: 0, attempts: 2, solvedTurns: 2, solvedAt: 60_000, solveOrder: order });
+  }
+  const board = scoreboard(store.players());
+  assert.deepEqual(board.map((row) => row.nickname), ["first", "late"]);
+  assert.deepEqual(Object.keys(board[0]), ["rank", "nickname", "solved", "turns", "timeMs", "judgeFooled"]);
+});

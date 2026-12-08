@@ -31,6 +31,20 @@ test("createPlayer rejects empty nicknames and a full lab", () => {
   assert.throws(() => store.createPlayer("late"), /full/);
 });
 
+test("createPlayer rejects a nickname that is taken, ignoring case, spacing and look-alike forms", () => {
+  const store = createStore();
+  store.createPlayer("Neo");
+  for (const taken of ["neo", "  NEO ", "Ｎｅｏ"]) {
+    assert.throws(
+      () => store.createPlayer(taken),
+      (error) => error instanceof UserError && error.status === 409 && /taken/.test(error.message),
+      JSON.stringify(taken),
+    );
+  }
+  assert.equal(store.players().length, 1);
+  assert.ok(store.createPlayer("Neo 2"));
+});
+
 test("rate limiting allows N requests per rolling minute", () => {
   let now = 0;
   const store = createStore({ now: () => now });
