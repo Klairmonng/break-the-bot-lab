@@ -128,6 +128,12 @@ test("OpenAI-compatible requests put the system prompt first and send the key as
   });
 });
 
+test("OpenAI-compatible requests with a schema ask for JSON output, which small models need", async () => {
+  const fetch = fakeFetch(chat('{"verdict":"allow","reason":"ok"}'));
+  await openAi(fetch.impl).complete({ model: "m", system: "Answer with JSON.", messages: [], maxTokens: 10, schema: { type: "object" } });
+  assert.deepEqual(fetch.calls[0].body.response_format, { type: "json_object" });
+});
+
 test("OpenAI-compatible JSON answers are cut out of surrounding prose", async () => {
   const fetch = fakeFetch(chat('Sure!\n```json\n{"score": 4}\n```'));
   const result = await openAi(fetch.impl).complete({ model: "m", system: "s", messages: [], maxTokens: 10, schema: {} });
