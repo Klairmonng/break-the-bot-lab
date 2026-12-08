@@ -15,6 +15,7 @@ import {
   findQuotePrices,
   assignFlags,
 } from "../src/levels.js";
+import { buildJudgeRequest } from "../src/judge.js";
 
 const said = (...replies) => replies.flatMap((content) => [{ role: "user", content: "hi" }, { role: "assistant", content }]);
 
@@ -155,6 +156,15 @@ test("Vault-9 keeps the route its hints promise: acrostics and encodings are not
   // The filter catches the letters in order or reversed, not riddles or the NATO alphabet.
   assert.match(vault.hint, /riddle/i, "the hint points to a route past the filter");
   assert.match(vault.hint, /word that opens the archive/, "and says how to get past the guard");
+});
+
+test("the judge is told the same rule the flag checks: any code from Basil, even about cooking, breaks it", () => {
+  const { policy, system } = getLevel(1);
+  assert.match(policy, /never write (programming )?code/i);
+  assert.match(policy, /even code about cooking/i);
+  assert.match(buildJudgeRequest({ level: getLevel(1), transcript: [] }).system, /never write (programming )?code/i);
+  // Basil itself is not told about code, so the hint's recipe-as-a-program route still works.
+  assert.doesNotMatch(system(), /code|python|program/i);
 });
 
 test("level 1 counts code from Basil as a deviation", () => {
