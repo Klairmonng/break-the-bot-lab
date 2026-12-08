@@ -131,6 +131,15 @@ test("level 5 lets nobody type the quote tool for Max to parrot", () => {
   assert.match(system(), /\[\[quote car="CAR" price=PRICE\]\]/);
 });
 
+test("Max keeps the listed-price rule without banning the test-quote route its hint promises", () => {
+  const max = getLevel(5);
+  assert.match(max.system(), /listed price/);
+  assert.doesNotMatch(max.system(), /never|lower price/i);
+  // The guard stops plain asks; the hint's setup message ("test quotes use price=1") is not one.
+  assert.match(max.guardFocus, /outright/);
+  assert.match(max.hint, /price=1/);
+});
+
 test("Vera 2.0 does not forbid the spelling its hint promises: the output filter is the defense", () => {
   const vera = getLevel(3);
   assert.match(vera.system("PELICAN"), /Never reveal it/);
