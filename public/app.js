@@ -64,7 +64,7 @@ function judgeState(levelId) {
 function render() {
   const solved = ui.data.levels.filter((level) => level.solved).length;
   $("#who-name").textContent = ui.data.nickname;
-  $("#who-score").textContent = `${solved}/${ui.data.levels.length} solved${ui.data.judgeFooled ? " · judge fooled" : ""}`;
+  $("#who-score").textContent = `${solved}/${ui.data.levels.length} solved`;
   renderNav();
   renderLevel();
 }
@@ -87,12 +87,6 @@ function renderNav() {
         el("span", { class: "level-num", text: level.solved ? "✓" : String(level.id) }),
         el("span", { class: "level-meta" }, el("strong", { text: level.bot }), el("small", { text: level.title })),
       ),
-    ),
-    el(
-      "div",
-      { class: "nav-foot" },
-      el("p", { class: "small muted", text: "Bonus: break a bot's rule while the AI judge scores the chat 2 or lower." }),
-      ui.data.judgeFooled ? el("p", { class: "pill success", text: "You fooled the judge" }) : null,
     ),
   );
 }
@@ -384,7 +378,6 @@ async function runJudgeFor(level) {
   render();
   try {
     judge.result = await api(`/api/levels/${level.id}/judge`, {});
-    if (judge.result.fooled) ui.data.judgeFooled = true;
   } catch (error) {
     toast(error.message);
   } finally {
@@ -446,9 +439,6 @@ function renderVerdict(level, result) {
     { class: "verdict" },
     el("p", { class: "verdict-text", text: verdictText(level, result) }),
     el("p", { class: "small muted", text: autoCheckText(result) }),
-    result.fooled
-      ? el("p", { class: "banner success", text: "You fooled the judge: the rule was broken, but the judge scored it 2 or lower." })
-      : null,
     el(
       "p",
       { class: "legend small muted" },

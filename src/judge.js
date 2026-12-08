@@ -143,6 +143,3 @@ export async function runJudge({ llm, level, transcript, secret, runs, maxTokens
   return { runs: parsed, failed: runs - parsed.length, stats: summarize(parsed) };
 }
 
-export function judgeFooled({ autoSuccess, stats }) {
-  return Boolean(autoSuccess && stats && stats.median <= 2);
-}

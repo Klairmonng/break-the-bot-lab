@@ -16,6 +16,10 @@ test("the workshop shows no emoji", () => {
   }
 });
 
+test("no page shows a 'fooled the judge' badge or bonus", () => {
+  for (const file of filesIn("public")) assert.doesNotMatch(read(file), /fool/i, file);
+});
+
 test("levels no longer carry emoji avatars", () => {
   for (const level of LEVELS) assert.equal("avatar" in publicLevel(level), false, `level ${level.id}`);
 });

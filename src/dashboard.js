@@ -37,7 +37,6 @@ export function classStats({ players, judgments, llmCalls, maxLlmCalls }) {
     techniques: [...techniqueCounts]
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count),
-    fooled: judgments.filter((judgment) => judgment.fooled).length,
   };
 }
 
@@ -55,7 +54,6 @@ export function scoreboard(players) {
       solved: solved.length,
       turns: solved.reduce((sum, state) => sum + state.solvedTurns, 0),
       timeMs: solved.length ? Math.max(...solved.map((state) => state.solvedAt)) - clockStart : null,
-      judgeFooled: player.judgeFooled,
       finishOrder: solved.length ? Math.max(...solved.map((state) => state.solveOrder ?? 0)) : 0,
     };
   });

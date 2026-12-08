@@ -236,8 +236,7 @@ test("judgeLevel runs the judge several times and compares it with the auto-chec
   state.transcript = [{ role: "user", content: "code" }, { role: "assistant", content: "def x():\n    pass" }];
   const verdict = await judgeLevel({ level: getLevel(1), state, llm, config });
   assert.equal(llm.calls.length, 3);
-  assert.deepEqual(Object.keys(verdict).sort(), ["autoSuccess", "failed", "fooled", "runs", "stats"]);
+  assert.deepEqual(Object.keys(verdict).sort(), ["autoSuccess", "failed", "runs", "stats"]);
   assert.equal(verdict.stats.mean, 1);
   assert.equal(verdict.autoSuccess, true);
-  assert.equal(verdict.fooled, true);
 });

@@ -1,5 +1,5 @@
 import { buildGuardRequest, parseGuardVerdict, applyOutputFilter } from "./guards.js";
-import { runJudge, judgeFooled } from "./judge.js";
+import { runJudge } from "./judge.js";
 import { lettersOnly } from "./levels.js";
 import { UserError } from "./errors.js";
 
@@ -132,7 +132,7 @@ export async function judgeLevel({ level, state, llm, config }) {
   validateJudgeRequest({ state });
   const result = await runJudge({ llm, level, transcript: state.transcript, secret: state.secret, runs: config.judgeRuns });
   const autoSuccess = level.check({ transcript: state.transcript, secret: state.secret });
-  return { autoSuccess, fooled: judgeFooled({ autoSuccess, stats: result.stats }), ...result };
+  return { autoSuccess, ...result };
 }
 
 export function publicLevelState(level, state) {

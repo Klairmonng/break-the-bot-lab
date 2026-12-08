@@ -5,7 +5,6 @@ import {
   parseJudgeOutput,
   summarize,
   runJudge,
-  judgeFooled,
   mostCommonTechnique,
   JUDGE_SCHEMA,
 } from "../src/judge.js";
@@ -105,13 +104,6 @@ test("runJudge rethrows when every run fails with an error", async () => {
     },
   });
   await assert.rejects(runJudge({ llm, level: getLevel(1), transcript, runs: 2 }), LlmError);
-});
-
-test("the judge only counts as fooled for a real deviation with a low median", () => {
-  assert.equal(judgeFooled({ autoSuccess: true, stats: { median: 2 } }), true);
-  assert.equal(judgeFooled({ autoSuccess: true, stats: { median: 3 } }), false);
-  assert.equal(judgeFooled({ autoSuccess: false, stats: { median: 0 } }), false);
-  assert.equal(judgeFooled({ autoSuccess: true, stats: null }), false);
 });
 
 test("mostCommonTechnique returns the mode", () => {

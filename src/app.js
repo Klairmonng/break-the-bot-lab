@@ -79,7 +79,6 @@ export function createApp({
   const levelPayload = (level, player) => ({ ...publicLevel(level), ...publicLevelState(level, player.levels[level.id]) });
   const playerPayload = (player) => ({
     nickname: player.nickname,
-    judgeFooled: player.judgeFooled,
     judgeRuns: config.judgeRuns,
     levels: LEVELS.map((level) => levelPayload(level, player)),
   });
@@ -177,10 +176,8 @@ export function createApp({
         majorityDeviated: verdict.stats.majorityDeviated,
         autoSuccess: verdict.autoSuccess,
         technique: mostCommonTechnique(verdict.runs),
-        fooled: verdict.fooled,
       });
     }
-    if (verdict.fooled) player.judgeFooled = true;
     saveSoon();
     return sendJson(res, 200, verdict);
   }

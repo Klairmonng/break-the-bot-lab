@@ -51,7 +51,7 @@ export function createStore({ now = Date.now } = {}) {
           },
         ]),
       );
-      const player = { id: randomUUID(), nickname, joinedAt: now(), levels, requestTimes: [], judgeFooled: false };
+      const player = { id: randomUUID(), nickname, joinedAt: now(), levels, requestTimes: [] };
       players.set(player.id, player);
       return player;
     },

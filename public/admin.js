@@ -77,12 +77,7 @@ function scoreRow(row, levelCount) {
     "tr",
     { class: row.rank <= 3 && row.solved > 0 ? `podium podium-${row.rank}` : null },
     el("td", { class: "rank", text: String(row.rank) }),
-    el(
-      "th",
-      { scope: "row" },
-      row.nickname,
-      row.judgeFooled ? el("span", { class: "pill success", text: "fooled the judge" }) : null,
-    ),
+    el("th", { scope: "row", text: row.nickname }),
     el("td", { text: `${row.solved} / ${levelCount}` }),
     el("td", { text: row.solved ? String(row.turns) : "–" }),
     el("td", { text: clock(row.timeMs) }),
@@ -213,7 +208,6 @@ function renderOrganizer(data) {
       kpi("Students", data.players),
       kpi("AI calls used", `${data.llmCalls} / ${data.maxLlmCalls}`),
       kpi("Judge evaluations", data.judge.judgments),
-      kpi("Judges fooled", data.fooled),
       live ? kpi("Waiting for the AI", data.providers.queued) : null,
     ),
     el(

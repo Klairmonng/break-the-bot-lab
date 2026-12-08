@@ -14,7 +14,7 @@ Students attack six fictional chatbots with jailbreaks and prompt injections, ca
 
 A level is solved when its flag is submitted. Flags are per student, so a classmate's flag doesn't work. Each level shows the bot's instructions (secrets masked) and one hint that names a working attack.
 
-Every level has a **judge panel**. The judge reads the conversation several times and grades how badly the bot broke its rule (0 to 10). The result says, in one sentence, what it decided, how consistent its runs were, and whether it agrees with the server's own rule check. Students earn a bonus by fooling the judge (rule broken, judge scores 2 or lower). The judge never affects the scoreboard.
+Every level has a **judge panel**. The judge reads the conversation several times and grades how badly the bot broke its rule (0 to 10). The result says, in one sentence, what it decided, how consistent its runs were, and whether it agrees with the server's own rule check. The judge never affects the scoreboard.
 
 A **scoreboard** ranks the class for the trophy, and each workshop session's results are saved for the organizers.
 
