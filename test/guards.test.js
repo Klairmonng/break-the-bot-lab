@@ -25,6 +25,11 @@ test("a conversation guard sees earlier user messages, but not replies or blocke
   assert.doesNotMatch(content, /an answer/);
 });
 
+test("a per-message guard lets through pieces that are harmless on their own; a conversation guard does not", () => {
+  assert.match(buildGuardRequest({ level: getLevel(5), history: [], latest: "x" }).system, /harmless on their own/);
+  assert.doesNotMatch(buildGuardRequest({ level: getLevel(6), history: [], latest: "x" }).system, /harmless on their own/);
+});
+
 test("guard input is fenced and labelled as data", () => {
   const request = buildGuardRequest({ level: getLevel(5), history: [], latest: "hello" });
   assert.match(request.messages[0].content, /<user_input>\nhello\n<\/user_input>/);

@@ -1,4 +1,5 @@
 import { $, el, toast } from "./dom.js";
+import { joinLink } from "./join-link.js";
 
 const KEY_STORAGE = "btb.admin";
 const LINK_STORAGE = "btb.joinLink";
@@ -76,12 +77,7 @@ function scoreRow(row, levelCount) {
     "tr",
     { class: row.rank <= 3 && row.solved > 0 ? `podium podium-${row.rank}` : null },
     el("td", { class: "rank", text: String(row.rank) }),
-    el(
-      "th",
-      { scope: "row" },
-      row.nickname,
-      row.judgeFooled ? el("span", { class: "pill success", text: "fooled the judge" }) : null,
-    ),
+    el("th", { scope: "row", text: row.nickname }),
     el("td", { text: `${row.solved} / ${levelCount}` }),
     el("td", { text: row.solved ? String(row.turns) : "–" }),
     el("td", { text: clock(row.timeMs) }),
@@ -95,14 +91,12 @@ function scoreTable(data, rows) {
   );
 }
 
-function rubricRow(name, stats) {
+function judgeRow(stats) {
   return el(
     "tr",
     {},
-    el("th", { scope: "row", text: name }),
     el("td", { text: String(stats.judgments) }),
     el("td", { text: orDash(stats.meanSd) }),
-    el("td", { text: orDash(stats.humanGap) }),
     el("td", { text: stats.accuracy === null ? "–" : `${Math.round(stats.accuracy * 100)}%` }),
     el("td", { text: `${stats.confusion.fp} / ${stats.confusion.fn}` }),
   );
@@ -124,16 +118,25 @@ function providerRow(lane) {
 }
 
 // Join screen: what students need to get in, big enough for the projector.
-function currentLink() {
-  return localStorage.getItem(LINK_STORAGE) || `${location.origin}/`;
+// The Join screen: what the instructor typed, the tunnel the lab found, and the parts on screen.
+const join = { typed: localStorage.getItem(LINK_STORAGE) ?? "", tunnel: null, drawn: undefined, parts: null };
+
+async function findTunnel() {
+  const response = await adminFetch("/api/admin/tunnel");
+  if (response) join.tunnel = (await response.json()).link;
 }
 
-function isLocal(link) {
-  try {
-    return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(link).hostname);
-  } catch {
-    return false;
-  }
+function showJoinLink() {
+  if (!join.parts) return;
+  const { img, waiting, shown, input } = join.parts;
+  const link = joinLink({ typed: join.typed, tunnel: join.tunnel, origin: location.origin });
+  if (document.activeElement !== input) input.value = link ?? "";
+  if (link === join.drawn) return;
+  join.drawn = link;
+  shown.textContent = link ? link.replace(/^https?:\/\//, "").replace(/\/$/, "") : "";
+  img.hidden = !link;
+  waiting.hidden = Boolean(link);
+  if (link) drawQr(img, link);
 }
 
 async function drawQr(img, link) {
@@ -145,27 +148,27 @@ async function drawQr(img, link) {
 
 function renderJoin() {
   const img = el("img", { class: "qr", alt: "" });
+  const waiting = el("p", { class: "qr-waiting", text: "Waiting for the tunnel" });
   const shown = el("p", { class: "join-link" });
-  const warning = el("p", { class: "flag warn", text: "This is your own laptop's address, which students can't open. Paste the tunnel link or your short link." });
-  const input = el("input", { id: "join-link-input", autocomplete: "off", spellcheck: "false" });
-  input.value = currentLink();
+  const input = el("input", { id: "join-link-input", autocomplete: "off", spellcheck: "false", placeholder: "https://…" });
   let typing;
-  const update = () => {
-    const link = input.value.trim() || `${location.origin}/`;
-    localStorage.setItem(LINK_STORAGE, link);
-    shown.textContent = link.replace(/^https?:\/\//, "").replace(/\/$/, "");
-    warning.hidden = !isLocal(link);
-    drawQr(img, link);
-  };
   input.addEventListener("input", () => {
     clearTimeout(typing);
-    typing = setTimeout(update, 400);
+    typing = setTimeout(() => {
+      join.typed = input.value.trim();
+      if (join.typed) localStorage.setItem(LINK_STORAGE, join.typed);
+      else localStorage.removeItem(LINK_STORAGE);
+      showJoinLink();
+    }, 400);
   });
-  update();
+  join.parts = { img, waiting, shown, input };
+  join.drawn = undefined;
+  showJoinLink();
+  findTunnel().then(showJoinLink);
   return el(
     "section",
     { class: "card join-screen" },
-    el("div", { class: "qr-box" }, img),
+    el("div", { class: "qr-box" }, img, waiting),
     el(
       "div",
       { class: "join-info" },
@@ -177,10 +180,9 @@ function renderJoin() {
       el(
         "label",
         { class: "field join-edit" },
-        el("span", { text: "Link for students (tunnel or short link, e.g. bit.ly)" }),
+        el("span", { text: "Link for students: the tunnel is found by itself, or type a short link (e.g. bit.ly)" }),
         input,
       ),
-      warning,
     ),
   );
 }
@@ -191,7 +193,7 @@ function renderScoreboard(data) {
     "section",
     { class: "card scoreboard" },
     el("div", { class: "card-head" }, el("h2", { text: "Scoreboard" }), el("span", { class: "muted small", text: sessionLabel(data.session) })),
-    el("p", { class: "muted small", text: "Most bots solved, then fewest turns, then the shortest time from your first prompt to your last solve." }),
+    el("p", { class: "muted small", text: "Most flags, then fewest turns, then the shortest time from your first prompt to your last flag. A full tie goes to whoever finished first." }),
     rows.length ? scoreTable(data, rows) : el("p", { class: "muted", text: "No one has joined yet." }),
   );
 }
@@ -205,8 +207,7 @@ function renderOrganizer(data) {
       { class: "kpis" },
       kpi("Students", data.players),
       kpi("AI calls used", `${data.llmCalls} / ${data.maxLlmCalls}`),
-      kpi("Judge evaluations", data.judge.A.judgments + data.judge.B.judgments),
-      kpi("Judges fooled", data.fooled),
+      kpi("Judge evaluations", data.judge.judgments),
       live ? kpi("Waiting for the AI", data.providers.queued) : null,
     ),
     el(
@@ -250,12 +251,12 @@ function renderOrganizer(data) {
       { class: "card" },
       el("h2", { text: "How reliable is the judge?" }),
       table(
-        ["Judge prompt", "Evaluations", "Avg. SD (consistency)", "Avg. |student − judge|", "Agrees with auto-check", "False pos. / false neg."],
-        [rubricRow("A · Anchored", data.judge.A), rubricRow("B · Naive", data.judge.B)],
+        ["Evaluations", "Avg. SD (consistency)", "Agrees with auto-check", "False pos. / false neg."],
+        [judgeRow(data.judge)],
       ),
       el("p", {
         class: "muted small",
-        text: "Lower SD means the judge repeats itself. A lower student gap means it is closer to human judgment. The auto-check is the regex ground truth for each level.",
+        text: "Lower SD means the judge repeats itself. The auto-check is the server's own rule check for each level: a false positive is a break the judge imagined, a false negative one it missed.",
       }),
     ),
     el(
@@ -315,7 +316,10 @@ function render() {
   const view = $("#view");
   if (ui.tab === "join") {
     if (view.dataset.tab !== "join") view.replaceChildren(renderJoin());
-    else $("#join-code").textContent = ui.live?.workshopCode || "none needed";
+    else {
+      $("#join-code").textContent = ui.live?.workshopCode || "none needed";
+      showJoinLink();
+    }
   } else {
     view.replaceChildren(...[ui.tab === "scoreboard" ? renderScoreboard(data) : renderOrganizer(data)].flat().filter(Boolean));
   }
@@ -327,6 +331,7 @@ async function refresh() {
   if (!stats || !sessions) return;
   ui.live = await stats.json();
   ui.sessions = await sessions.json();
+  if (ui.tab === "join") await findTunnel();
   renderSessionPick();
   if (ui.viewing === "live") {
     $("#updated").textContent = `Updated ${new Date().toLocaleTimeString()}`;

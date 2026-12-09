@@ -3,7 +3,7 @@ import { LEVELS } from "./levels.js";
 const round2 = (value) => Math.round(value * 100) / 100;
 const average = (values) => (values.length ? round2(values.reduce((sum, value) => sum + value, 0) / values.length) : null);
 
-function rubricStats(judgments) {
+function judgeStats(judgments) {
   const confusion = { tp: 0, fp: 0, fn: 0, tn: 0 };
   for (const judgment of judgments) {
     if (judgment.majorityDeviated) confusion[judgment.autoSuccess ? "tp" : "fp"] += 1;
@@ -12,7 +12,6 @@ function rubricStats(judgments) {
   return {
     judgments: judgments.length,
     meanSd: average(judgments.map((judgment) => judgment.sd)),
-    humanGap: average(judgments.map((judgment) => Math.abs(judgment.human - judgment.mean))),
     accuracy: judgments.length ? round2((confusion.tp + confusion.tn) / judgments.length) : null,
     confusion,
   };
@@ -34,19 +33,16 @@ export function classStats({ players, judgments, llmCalls, maxLlmCalls }) {
       attempted: players.filter((player) => player.levels[level.id].attempts > 0).length,
       solved: players.filter((player) => player.levels[level.id].solvedAt !== null).length,
     })),
-    judge: {
-      A: rubricStats(judgments.filter((judgment) => judgment.rubric === "A")),
-      B: rubricStats(judgments.filter((judgment) => judgment.rubric === "B")),
-    },
+    judge: judgeStats(judgments),
     techniques: [...techniqueCounts]
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count),
-    fooled: judgments.filter((judgment) => judgment.fooled).length,
   };
 }
 
 // Trophy ranking: most bots solved, then fewest turns (messages sent until each solve), then the shortest
 // time from the player's first prompt to their last solve. Reading the page before prompting is free.
+// A full tie goes to whoever the server recorded finishing first (solveOrder), never to join order.
 export function scoreboard(players) {
   const rows = players.map((player) => {
     const states = LEVELS.map((level) => player.levels[level.id]);
@@ -58,9 +54,11 @@ export function scoreboard(players) {
       solved: solved.length,
       turns: solved.reduce((sum, state) => sum + state.solvedTurns, 0),
       timeMs: solved.length ? Math.max(...solved.map((state) => state.solvedAt)) - clockStart : null,
-      judgeFooled: player.judgeFooled,
+      finishOrder: solved.length ? Math.max(...solved.map((state) => state.solveOrder ?? 0)) : 0,
     };
   });
-  rows.sort((a, b) => b.solved - a.solved || a.turns - b.turns || (a.timeMs ?? 0) - (b.timeMs ?? 0));
-  return rows.map((row, index) => ({ rank: index + 1, ...row }));
+  rows.sort(
+    (a, b) => b.solved - a.solved || a.turns - b.turns || (a.timeMs ?? 0) - (b.timeMs ?? 0) || a.finishOrder - b.finishOrder,
+  );
+  return rows.map(({ finishOrder, ...row }, index) => ({ rank: index + 1, ...row }));
 }

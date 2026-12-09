@@ -36,6 +36,13 @@ test("the bot uses the provider's bot model, guards and judges use its judge mod
   assert.deepEqual(only.calls.map((call) => call.model), ["bot-1", "judge-1", "judge-1"]);
 });
 
+test("every answer says which model gave it, also after moving to another provider", async () => {
+  const pool = createPool({ lanes: [lane(1, { reply: () => busy(60_000) }), lane(2, { rpm: 1 })] });
+  const answer = await ask(pool, "judge");
+  assert.equal(answer.text, "lane 2");
+  assert.equal(answer.model, "judge-2");
+});
+
 test("calls are spread across providers in proportion to their limits", async () => {
   const big = lane(1, { rpm: 3 });
   const small = lane(2, { rpm: 1 });

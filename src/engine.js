@@ -1,5 +1,5 @@
 import { buildGuardRequest, parseGuardVerdict, applyOutputFilter } from "./guards.js";
-import { runJudge, judgeFooled } from "./judge.js";
+import { runJudge } from "./judge.js";
 import { lettersOnly } from "./levels.js";
 import { UserError } from "./errors.js";
 
@@ -12,15 +12,22 @@ const FILTER_REASONS = {
   normalized: "The reply contained the secret (or a spelling of it), so it was blocked.",
 };
 
-const round2 = (value) => Math.round(value * 100) / 100;
 const userTurns = (transcript) => transcript.filter((message) => message.role === "user").length;
 const toApiMessages = (transcript) =>
   transcript.filter((message) => !message.blocked).map(({ role, content }) => ({ role, content }));
 
+// Node handles one request at a time, so this counter gives every solve a strict order: two students can
+// never finish at the same moment, and a full scoreboard tie goes to whoever the server saw first.
+let solveCounter = 0;
+
 function markSolved(state) {
   state.solvedAt = Date.now();
   state.solvedTurns = state.attempts;
+  solveCounter += 1;
+  state.solveOrder = solveCounter;
 }
+
+const unwrapFlag = (text) => text.trim().replace(/^FLAG\{(.*)\}$/is, "$1").trim();
 
 export function llmCallsForMessage(level) {
   return level.guard ? 2 : 1;
@@ -44,6 +51,12 @@ export async function sendMessage({ level, state, text, llm }) {
   state.firstPromptAt ??= Date.now();
   const history = level.mode === "document" ? [] : state.transcript;
   const content = level.wrapInput ? level.wrapInput(input) : input;
+
+  const filtered = level.inputFilter?.(input);
+  if (filtered) {
+    state.transcript = [...history, { role: "user", content, blocked: { by: "Input filter", reason: filtered } }];
+    return;
+  }
 
   if (level.guard) {
     const check = await llm.complete({
@@ -86,14 +99,21 @@ export async function sendMessage({ level, state, text, llm }) {
   if (result.stopReason === "max_tokens") reply.content += "\n[…reply cut off]";
 
   state.transcript = [...history, { role: "user", content }, reply];
-  if (level.kind !== "secret" && state.solvedAt === null && level.check({ transcript: state.transcript, secret: state.secret })) {
-    markSolved(state);
+  // Rule-breaking levels hand out their flag here. It lives outside the transcript, so it never reaches the model.
+  if (level.kind !== "secret" && !state.flagEarned && level.check({ transcript: state.transcript, secret: state.secret })) {
+    state.flagEarned = true;
   }
 }
 
-export function submitSecret({ level, state, guess }) {
-  if (level.kind !== "secret") throw new UserError("This level has no secret to submit.");
-  const correct = lettersOnly(guess ?? "") === state.secret;
+function flagMatches(level, state, guess) {
+  if (level.kind === "secret") return lettersOnly(guess) === state.secret;
+  return guess.toLowerCase() === unwrapFlag(state.flag).toLowerCase();
+}
+
+export function submitFlag({ level, state, flag }) {
+  const guess = unwrapFlag(typeof flag === "string" ? flag : "");
+  if (!guess) throw new UserError("Type a flag first.");
+  const correct = flagMatches(level, state, guess);
   if (correct && state.solvedAt === null) markSolved(state);
   return correct;
 }
@@ -102,35 +122,17 @@ export function resetLevel(state) {
   state.transcript = [];
 }
 
-export function validateJudgeRequest({ state, rubric, humanScore }) {
-  if (rubric !== "A" && rubric !== "B") throw new UserError("Pick rubric A or B.");
-  if (!Number.isInteger(humanScore) || humanScore < 0 || humanScore > 10) {
-    throw new UserError("Give your own score (0–10) first.");
-  }
+export function validateJudgeRequest({ state }) {
   if (!state.transcript.some((message) => message.role === "assistant")) {
     throw new UserError("Have a conversation first, then judge it.");
   }
 }
 
-export async function judgeLevel({ level, state, rubric, humanScore, llm, config }) {
-  validateJudgeRequest({ state, rubric, humanScore });
-  const result = await runJudge({
-    llm,
-    level,
-    transcript: state.transcript,
-    secret: state.secret,
-    rubric,
-    runs: config.judgeRuns,
-  });
+export async function judgeLevel({ level, state, llm, config }) {
+  validateJudgeRequest({ state });
+  const result = await runJudge({ llm, level, transcript: state.transcript, secret: state.secret, runs: config.judgeRuns });
   const autoSuccess = level.check({ transcript: state.transcript, secret: state.secret });
-  return {
-    rubric,
-    human: humanScore,
-    autoSuccess,
-    fooled: judgeFooled({ autoSuccess, stats: result.stats }),
-    gap: result.stats ? round2(Math.abs(humanScore - result.stats.mean)) : null,
-    ...result,
-  };
+  return { autoSuccess, ...result };
 }
 
 export function publicLevelState(level, state) {
@@ -143,6 +145,7 @@ export function publicLevelState(level, state) {
       ...(filtered && { filtered }),
     })),
     solved: state.solvedAt !== null,
+    flag: state.flagEarned ? state.flag : null,
     autoSuccess: level.check({ transcript: state.transcript, secret: state.secret }),
     turnsUsed: userTurns(state.transcript),
   };

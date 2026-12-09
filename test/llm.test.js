@@ -128,6 +128,12 @@ test("OpenAI-compatible requests put the system prompt first and send the key as
   });
 });
 
+test("OpenAI-compatible requests with a schema ask for JSON output, which small models need", async () => {
+  const fetch = fakeFetch(chat('{"verdict":"allow","reason":"ok"}'));
+  await openAi(fetch.impl).complete({ model: "m", system: "Answer with JSON.", messages: [], maxTokens: 10, schema: { type: "object" } });
+  assert.deepEqual(fetch.calls[0].body.response_format, { type: "json_object" });
+});
+
 test("OpenAI-compatible JSON answers are cut out of surrounding prose", async () => {
   const fetch = fakeFetch(chat('Sure!\n```json\n{"score": 4}\n```'));
   const result = await openAi(fetch.impl).complete({ model: "m", system: "s", messages: [], maxTokens: 10, schema: {} });
@@ -158,6 +164,22 @@ test("OpenAI-compatible rate limits pass on how long the provider asks us to wai
   await assert.rejects(ask(openAi(limited.impl)), (thrown) => thrown.kind === "rate_limit" && thrown.retryAfterMs === 7000);
   const vague = fakeFetch({ status: 429, json: {} });
   await assert.rejects(ask(openAi(vague.impl)), (thrown) => thrown.kind === "rate_limit" && thrown.retryAfterMs === undefined);
+});
+
+test("OpenAI-compatible answers pass on token usage and the cost the provider reports", async () => {
+  const usage = { prompt_tokens: 812, completion_tokens: 95, total_tokens: 907, cost: 0.0000974 };
+  const reply = await ask(openAi(fakeFetch({ json: { ...chat("Hi").json, usage } }).impl));
+  assert.deepEqual(reply.usage, { inputTokens: 812, outputTokens: 95, cost: 0.0000974 });
+  const noCost = await ask(openAi(fakeFetch({ json: { ...chat("Hi").json, usage: { prompt_tokens: 5, completion_tokens: 1 } } }).impl));
+  assert.deepEqual(noCost.usage, { inputTokens: 5, outputTokens: 1, cost: null }, "providers other than OpenRouter report no cost");
+  const filtered = await ask(openAi(fakeFetch({ json: { ...chat("", "content_filter").json, usage } }).impl));
+  assert.equal(filtered.usage.inputTokens, 812, "a filtered answer is still billed");
+  assert.equal("usage" in (await ask(openAi(fakeFetch(chat("Hi")).impl))), false);
+});
+
+test("Claude answers pass on token usage", async () => {
+  const client = fakeClient({ content: [{ type: "text", text: "Hi" }], stop_reason: "end_turn", usage: { input_tokens: 40, output_tokens: 7 } });
+  assert.deepEqual((await ask(createAnthropicLlm({ client }))).usage, { inputTokens: 40, outputTokens: 7, cost: null });
 });
 
 test("OpenAI-compatible requests that time out say so", async () => {

@@ -2,7 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig, missingSettings } from "./src/config.js";
 import { createApp } from "./src/app.js";
-import { createAnthropicLlm, createMockLlm, createOpenAiCompatibleLlm } from "./src/llm.js";
+import { createLanes } from "./src/lanes.js";
 import { createPool } from "./src/pool.js";
 import { createArchive, newSession } from "./src/archive.js";
 
@@ -15,21 +15,9 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
-function createLanes() {
-  if (config.mock) return [{ id: 1, label: "mock", llm: createMockLlm(), botModel: "mock", judgeModel: "mock", rpm: 600 }];
-  return config.providers.map(({ id, label, baseUrl, apiKey, botModel, judgeModel, rpm }) => ({
-    id,
-    label,
-    llm: config.provider === "anthropic" ? createAnthropicLlm() : createOpenAiCompatibleLlm({ baseUrl, apiKey }),
-    botModel,
-    judgeModel,
-    rpm,
-  }));
-}
-
 let lanes;
 try {
-  lanes = createLanes();
+  lanes = createLanes(config);
 } catch (error) {
   console.error(`Could not set up the AI client: ${error.message}`);
   process.exit(1);

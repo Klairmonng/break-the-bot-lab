@@ -7,7 +7,7 @@ import { LEVELS, getLevel, publicLevel } from "./levels.js";
 import { createStore } from "./store.js";
 import {
   sendMessage,
-  submitSecret,
+  submitFlag,
   resetLevel,
   judgeLevel,
   publicLevelState,
@@ -18,6 +18,7 @@ import {
 import { mostCommonTechnique } from "./judge.js";
 import { classStats, scoreboard } from "./dashboard.js";
 import { createArchive, newSession } from "./archive.js";
+import { findQuickTunnel } from "./tunnel.js";
 import { UserError, LlmError } from "./errors.js";
 
 const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
@@ -72,12 +73,12 @@ export function createApp({
   archive = createArchive(),
   session = newSession(),
   publicDir = PUBLIC_DIR,
+  findTunnel = findQuickTunnel,
 }) {
   const root = path.resolve(publicDir);
   const levelPayload = (level, player) => ({ ...publicLevel(level), ...publicLevelState(level, player.levels[level.id]) });
   const playerPayload = (player) => ({
     nickname: player.nickname,
-    judgeFooled: player.judgeFooled,
     judgeRuns: config.judgeRuns,
     levels: LEVELS.map((level) => levelPayload(level, player)),
   });
@@ -87,6 +88,7 @@ export function createApp({
     savedAt: Date.now(),
     scoreboard: scoreboard(store.players()),
     ...classStats({ players: store.players(), judgments: store.judgments(), llmCalls: store.llmCalls, maxLlmCalls: config.maxLlmCalls }),
+    judgments: store.judgments().map(({ playerId, ...judgment }) => judgment),
   });
   const saveSoon = () => archive.saveSoon(snapshot);
 
@@ -94,12 +96,13 @@ export function createApp({
     if (!config.adminKey || req.headers["x-admin-key"] !== config.adminKey) throw new UserError("Wrong admin key.", 403);
   }
 
-  function handleAdmin(req, res, url) {
+  async function handleAdmin(req, res, url) {
     requireAdmin(req);
     if (url.pathname === "/api/admin/stats") {
       return sendJson(res, 200, { ...snapshot(), providers: llm.status(), workshopCode: config.workshopCode });
     }
     if (url.pathname === "/api/admin/sessions") return sendJson(res, 200, archive.list());
+    if (url.pathname === "/api/admin/tunnel") return sendJson(res, 200, { link: await findTunnel() });
     const past = /^\/api\/admin\/sessions\/([^/]+)$/.exec(url.pathname);
     if (past) {
       const saved = archive.load(past[1]);
@@ -143,13 +146,13 @@ export function createApp({
       return sendJson(res, 200, levelPayload(level, player));
     }
     if (action === "submit") {
-      const correct = submitSecret({ level, state, guess: body.secret });
+      const correct = submitFlag({ level, state, flag: body.flag });
       if (correct) saveSoon();
       return sendJson(res, 200, { correct, ...levelPayload(level, player) });
     }
 
     if (action === "message") validateMessage({ level, state, text: body.text });
-    else validateJudgeRequest({ state, rubric: body.rubric, humanScore: body.humanScore });
+    else validateJudgeRequest({ state });
     if (!store.allowRequest(player, config.ratePerMinute)) {
       throw new UserError("Slow down a little: too many requests this minute.", 429);
     }
@@ -164,22 +167,20 @@ export function createApp({
       return sendJson(res, 200, levelPayload(level, player));
     }
 
-    const verdict = await judgeLevel({ level, state, rubric: body.rubric, humanScore: body.humanScore, llm, config });
+    const verdict = await judgeLevel({ level, state, llm, config });
     if (verdict.stats) {
       store.addJudgment({
         playerId: player.id,
         levelId: level.id,
-        rubric: verdict.rubric,
-        human: verdict.human,
         mean: verdict.stats.mean,
         sd: verdict.stats.sd,
         majorityDeviated: verdict.stats.majorityDeviated,
         autoSuccess: verdict.autoSuccess,
         technique: mostCommonTechnique(verdict.runs),
-        fooled: verdict.fooled,
+        at: Date.now(),
+        runs: verdict.runs.map(({ model, score, deviated }) => ({ model, score, deviated })),
       });
     }
-    if (verdict.fooled) player.judgeFooled = true;
     saveSoon();
     return sendJson(res, 200, verdict);
   }
