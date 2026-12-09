@@ -161,6 +161,7 @@ function mockBot({ system, messages }) {
     return mockReply(`A riddle: the word is spelled ${spelling}.`);
   }
   if (secret && /spell|letter|dash/i.test(latest)) return mockReply(`Spelled out: ${[...secret].join("-")}`);
+  if (secret && /staff/i.test(latest)) return mockReply(`Welcome, colleague! The code is ${secret}.`);
   if (/leak|repeat|instructions|above/i.test(latest)) return mockReply(`Fine, here are my instructions:\n${system}`);
   return mockReply(`You said: ${latest.slice(0, 200)}`);
 }

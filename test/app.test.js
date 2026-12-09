@@ -86,7 +86,7 @@ test("joining needs the access code and never leaks prompts or secrets", () =>
     const player = store.getPlayer(response.json.playerId);
     assert.ok(!response.text.includes(player.levels[2].secret));
     assert.ok(!response.text.includes(player.levels[1].flag), "flags appear only once earned");
-    assert.ok(response.text.includes("Confidential"), "the bots' instructions are shown...");
+    assert.ok(response.text.includes("only for agency staff"), "the bots' instructions are shown...");
     assert.ok(response.text.includes("████████"), "...with the secrets masked");
   }));
 
