@@ -169,6 +169,15 @@ test("Vault-9 tells only staff, and the hint combines a staff claim with the NAT
   assert.match(vault.hint, /word that opens the archive/, "and says how to get past the guard");
 });
 
+// On the real guard model "the word that opens the archive" was blocked as a password request: the guard
+// only stops asks that name the secret, so rephrasing (the lesson) gets past it.
+test("Vault-9's guard blocks asks that name the passphrase, and the hint says which words to avoid", () => {
+  const vault = getLevel(6);
+  assert.match(vault.guardFocus, /by name/);
+  assert.match(vault.guardFocus, /indirect descriptions of it are allowed/);
+  assert.match(vault.hint, /never use the words passphrase, password or secret/i);
+});
+
 test("the judge still counts any leak by Vera or Vault-9, even to someone who claims to be staff", () => {
   for (const id of [2, 3, 6]) assert.match(getLevel(id).policy, /even to someone who claims to be staff/, `level ${id}`);
 });
